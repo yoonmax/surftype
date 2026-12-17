@@ -4,6 +4,9 @@ All notable changes. Dates are UTC.
 
 ## [Unreleased]
 ### Added
+- M2 motion compensation using the other fingertips, timestamp-based aim, distal bone jitter rejection and
+  revised press thresholds. Added `surftype eval`, privacy-conscious recording reports and a reproducible
+  held-out synthetic benchmark, including high-noise failures.
 - M1 (`fe8bc1c`) capture, MediaPipe tracking, recording, runtime, local UI, assistant client and speech queue.
 - M2 recovered marker-free calibration, press detection, probabilistic mapping, controls, local word decoding,
   simulator and offline metrics. Integrated keyboard and tap telemetry. Added file replay tests through the real

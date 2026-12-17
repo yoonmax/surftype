@@ -18,8 +18,8 @@ from ..core.config import RecognitionConfig
 IDLE, PRESSING = 0, 1
 STATE_NAMES = ("idle", "pressing")
 PROM_WINDOW_S = 0.25
-THUMB_EXCLUSION_S = 0.2
-THUMB_HOLD_S = 0.2
+THUMB_EXCLUSION_S = 0.10
+THUMB_HOLD_S = 0.10
 _K_ABS = 1.2533  # sigma = 1.2533 * E|x| for a zero-mean Gaussian
 
 
@@ -66,7 +66,6 @@ class HandTapDetector:
         self.recent: list[Candidate] = []
         self.depth_on = self.cfg.tap_min_depth * self.fscale
         self.v_on = self.cfg.tap_min_velocity * self.fscale
-        self.p_raw = np.zeros(5)
         self.pbuf: deque[tuple[float, np.ndarray]] = deque(maxlen=20)
 
     # ------------------------------------------------------------------
@@ -147,7 +146,7 @@ class HandTapDetector:
                     out.append(
                         Candidate(
                             finger=f,
-                            t=float(self.t_peak[f]),
+                            t=float(self.t_peak[f] - min(dt, 0.04)),  # one sample of low-pass lag
                             t_emit=t,
                             P=float(P),
                             v=float(self.v_peak[f]),

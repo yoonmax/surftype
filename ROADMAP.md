@@ -6,7 +6,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · 🔒 blocke
 |---|---|---|
 | **M0** Research & feasibility | ✅ | Environment inspected; prior art and licences documented (RESEARCH.md); architecture and contracts defined; public repo created |
 | **M1** Camera & hand tracking | 🟡 | Webcam, file-replay and ScreenCaptureKit window sources; MediaPipe tracker; runtime; UI. M1 checkpoint verified on replay and a dedicated ScreenCaptureKit window. Webcam H1 pending |
-| **M2** Basic invisible keyboard | 🟡 | Rule-based calibration, tap detector, key mapper, gestures, beam-search decoder. Integrated with capture, tracker, session and debug telemetry. Synthetic smoke tests pass. Baselines and H2 are next |
+| **M2** Basic invisible keyboard | 🟡 | Rule-based calibration, tap detector, key mapper, gestures, beam-search decoder. Integrated with capture, tracker, session and debug telemetry. 160 synthetic trials measured. High noise prevents calibration. H2 and real held-out results needed |
 | **M3** Meta glasses connection | 🔒 ⬜ | WhatsApp POV call → ScreenCaptureKit. Needs: user confirms Adventurer supports WhatsApp POV video calls; second WhatsApp account on the Mac; Screen Recording permission |
 | **M4** Personalised typing model | ⬜ | Recorder, training UI and Gaussian fitter present. Next, Conv1D+GRU tap/finger model, personal key Gaussians, weak labels, held-out evaluation |
 | **M5** AI + audio loop | 🟡 | Ollama client, session, `say` speaker, BlackHole routing implemented; needs Ollama install + model pull, BlackHole install, and verification on the glasses' speakers |

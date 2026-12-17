@@ -16,10 +16,15 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
 - M1 inference on the cached two-hand image measured 5.31 ms p50 and 5.46 ms p95. A dedicated AppKit test
   window delivered 13 changing frames via ScreenCaptureKit. No user camera, chat window or glasses were captured.
 
+- M2 integration pushed as `21c7c30`. Subsequent tuning used only TUNING sentences. On the first four at
+  30 WPM, seeds 0–3, low noise, mean synthetic raw CER went from 46.4% to 15.1% egocentric and 28.3% to
+  15.3% facing. Combined suite passed 123 tests with one hardware exclusion, plus Ruff. The separate 160-run held-out benchmark is in TESTING.md. All high-noise cases failed to
+  calibrate. Use `uv run surftype eval sim` or `uv run surftype eval RECORDING_DIR` to reproduce a trial.
+- Ollama has been installed locally and a model pull started. Verify availability before testing answers.
+
 ## Next actions
 
-1. Improve drift and noisy tap discrimination using only the tuning set, then add the held-out benchmark and
-   `surftype eval` command. Preserve separate synthetic and recording results.
+1. Prioritize real data collection and high-noise robustness. Avoid tuning on HELDOUT.
 2. Validate explicit capture activation and stopping, safe selection of a call window and reconnects for M3.
 3. Use the existing Gaussian fitter with aligned physical and prompt labels for M4. Compare on separate sessions.
 4. Keep the answer path local, test speech routing and exercise the assistant with a local model when available.

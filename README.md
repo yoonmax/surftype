@@ -16,6 +16,8 @@ Install uv, then run `uv sync --locked` and `uv run surftype doctor`. The first 
 MediaPipe hand model. The English lexicon comes from the installed wordfreq package. Personal data stays under
 `~/.surftype/`. Copy [config.example.toml](config.example.toml) to that directory as `config.toml` to customize it.
 
+- `uv run surftype eval sim --view egocentric` checks the engine offline with synthetic landmarks.
+  `uv run surftype eval RECORDING_DIR` scores your labelled recording without contacting the assistant.
 - `uv run surftype preview` checks your webcam and hand labels. Grant Camera access only for your own session.
 - `uv run surftype` runs the control UI. Rest your hands in home-row posture on a blank desk until calibrated.
   Tap with a thumb for space. Compare raw and corrected text, review uncertain words and press Enter to submit.

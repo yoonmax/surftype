@@ -22,6 +22,30 @@ simulator geometry, calibration, tap detector, key mapper, gestures, decoder, me
 
 Simulator results validate plumbing and catch regressions. **They are not real-world accuracy.**
 
+### Synthetic held-out results, 2026-12-17
+
+`uv run python scripts/sim_benchmark.py` uses 20 held-out sentences per condition, seeds 100–119,
+30 FPS simulated landmarks and default settings. Means include failures. Ready counts sentences reaching
+calibration on at least one hand. The WPM setting controls the simulated schedule. The median measured input
+rates were 19.01 and 38.02 WPM. No video inference or physical typing is involved in this benchmark.
+
+| View | Noise | WPM setting | Ready | Tap precision | Recall | F1 | Raw CER | Corrected CER | Corrected WER |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Facing | Low | 20 | 20/20 | 99.0% | 92.4% | 95.5% | 18.2% | 14.5% | 51.0% |
+| Facing | Low | 40 | 20/20 | 98.9% | 84.9% | 90.2% | 25.9% | 23.6% | 60.9% |
+| Egocentric | Low | 20 | 20/20 | 94.8% | 94.1% | 94.4% | 16.1% | 14.1% | 51.7% |
+| Egocentric | Low | 40 | 20/20 | 97.0% | 91.9% | 94.3% | 17.6% | 13.8% | 45.9% |
+| Both views | High | 20 and 40 | 0/80 | — | 0% | 0% | 100% | 100% | 100% |
+
+In low noise, median per-sentence engine p50 was 0.25 ms and p95 was 0.32–0.34 ms. These times exclude
+tracking and decoding. High noise exceeded stillness or bone stability limits. With no predictions the script
+reports zero precision by convention. No condition demonstrated the 90% corrected character target.
+
+For a single trial use `uv run surftype eval sim --view egocentric --noise low --seed 0`. On a recording,
+`eval` prints metrics only unless you pass `--show-text`. A prompt alone provides no contact timestamps, so
+tap metrics and measured WPM are unavailable. Timed labels use first-to-last key intervals and exclude the first
+character from WPM. Keep personal test prompts and recordings separate from tuning and training.
+
 ## 3. Hardware verification procedures (need the user)
 
 ### H1 — Webcam live tracking (M1)

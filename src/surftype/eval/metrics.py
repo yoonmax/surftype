@@ -85,6 +85,8 @@ def tap_metrics(truth: Sequence[dict], pred: Sequence[dict], tol: float = 0.08) 
         "n_truth": len(truth),
         "n_pred": len(pred),
         "matched": tp,
+        "false_taps": len(pred) - tp,
+        "missed_taps": len(truth) - tp,
         "precision": prec,
         "recall": rec,
         "f1": f1,

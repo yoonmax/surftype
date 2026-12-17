@@ -21,12 +21,12 @@ from ..core.types import (
     TapEvent,
 )
 from .calibration import Calibrator, HandCalibration, StillnessTracker
-from .geometry import HandGeometry, compute_geometry
+from .geometry import TIPS, HandGeometry, compute_geometry
 from .key_mapper import KeyMapper
 from .personal import PersonalKeyModel
 from .tap_detector import Candidate, HandTapDetector
 
-AIM_LAG_FRAMES = 3
+AIM_LEAD_S = 0.095
 HANDS = (Handedness.LEFT, Handedness.RIGHT)
 
 
@@ -62,7 +62,16 @@ class _HandState:
         self.last_A: np.ndarray | None = None
         self.det.reset()
         self.reanchor.reset()
-        self.geom: HandGeometry | None = None
+        self.lengths: deque[np.ndarray] = deque(maxlen=20)
+        self.jitter = 0.0
+
+    def reliable(self, world: np.ndarray, width: float) -> bool:
+        # Finger bones do not stretch. Large changes across multiple distal
+        # links mean the depth estimates cannot reliably discriminate a press.
+        self.lengths.append(np.linalg.norm(world[TIPS] - world[TIPS - 1], axis=1))
+        if len(self.lengths) >= 10:
+            self.jitter = float(np.median(np.std(self.lengths, axis=0))) / width
+        return self.jitter <= self.cfg.recognition.max_bone_jitter
 
 
 class RuleBasedEngine:
@@ -121,7 +130,8 @@ class RuleBasedEngine:
                 obs, hf.frame_size, self.hands[h].n_sign, self.rc.desk_pitch_rad, self.hands[h].n_ref
             )
             if g.pw_img >= 5 and g.pw > 0.005 and g.n @ g.n > 0.9 and g.yhat @ g.yhat > 0.9:
-                geoms[h] = g
+                if self.hands[h].reliable(obs.world, g.pw):
+                    geoms[h] = g
         out: list[KeyCandidates | ControlEvent] = []
         out.extend(self.gestures.update(t, {h: (geoms[h].curl if h in geoms else None) for h in HANDS}))
         suppressed = self.gestures.taps_suppressed(t)
@@ -134,7 +144,6 @@ class RuleBasedEngine:
                 hs.reanchor.reset()
                 self.calibrator.drop(h)
                 continue
-            hs.geom = g
             if hs.calib is None:
                 if self._state is not CalibrationState.UNCALIBRATED and not self.gestures.fist[h]:
                     cal = self.calibrator.update(t, hf.hands[h], g, hf.frame_size)
@@ -200,18 +209,22 @@ class RuleBasedEngine:
         r = cal.rest[finger]
         return (lat - float(r[0])) / cal.pitch, cal.fy * (fwd - float(r[1])) / cal.pitch
 
+    def _aim(self, cal: HandCalibration, e: _Entry, finger: int) -> np.ndarray:
+        # Three non-striking fingers provide a robust local reference for
+        # common camera translation. Retain some palm reach from the slow EMA.
+        offsets = np.array([self._offset(cal, e, f) for f in range(5)])
+        others = [i for i in range(1, 5) if i != finger]
+        return offsets[finger] - 0.85 * np.median(offsets[others], axis=0)
+
     def _to_keys(
         self, hs: _HandState, cal: HandCalibration, c: Candidate, now: float
     ) -> KeyCandidates | None:
-        target = c.onset_idx - AIM_LAG_FRAMES
-        entry = None
-        for e in reversed(hs.hist):
-            if e.idx <= target:
-                entry = e
-                break
-        if entry is None:
-            entry = hs.hist[0]
-        off = self._offset(cal, entry, c.finger)
+        # Estimate aim in time, independent of frame rate or dropped frames.
+        target = c.t - AIM_LEAD_S
+        samples = sorted((e for e in hs.hist if e.t <= c.t), key=lambda e: abs(e.t - target))[:3]
+        if not samples:
+            return None
+        off = np.median([self._aim(cal, e, c.finger) for e in samples], axis=0)
         margin = (c.P / max(c.depth_on, 1e-6) - 1.5) * 1.5 + (c.v / max(c.v_on, 1e-6) - 1.5) * 1.0
         conf = 1.0 / (1.0 + math.exp(-margin))
         tap = TapEvent(
@@ -243,6 +256,8 @@ class RuleBasedEngine:
         for hand, hs in self.hands.items():
             hands[hand.value] = {
                 "calibrated": hs.calib is not None,
+                "bone_jitter": hs.jitter,
+                "unreliable": hs.jitter > self.rc.max_bone_jitter,
                 "fist": bool(self.gestures.fist[hand]),
                 "fingers": hs.det.snapshot(),
             }

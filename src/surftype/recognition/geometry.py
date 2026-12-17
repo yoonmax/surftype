@@ -22,7 +22,6 @@ import numpy as np
 from ..core.types import Handedness, HandObservation
 
 TIPS = np.array([4, 8, 12, 16, 20])
-BASES = np.array([1, 5, 9, 13, 17])  # thumb CMC and the finger MCPs
 # wrist + (mcp/cmc, pip/mcp, dip/ip, tip) chains per finger, thumb first
 CHAINS = np.array(
     [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [0, 9, 10, 11, 12], [0, 13, 14, 15, 16], [0, 17, 18, 19, 20]]
@@ -59,10 +58,13 @@ def image_palm_frame(img_px: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.nda
 
 
 def finger_heights(world: np.ndarray, n: np.ndarray, pw: float) -> np.ndarray:
-    """h3 per finger (thumb..pinky): height of the tip above its own base joint (thumb CMC / finger
-    MCP) along the vertical ``n``, in palm widths. Measuring from the finger's own MCP removes the large height change that a forward
-    or backward reach causes relative to a pitched palm plane."""
-    return (world[TIPS] - world[BASES]) @ n / pw
+    """Height along the estimated desk normal, in palm widths.
+
+    Average the four knuckles to reduce reference jitter. The distal joint
+    contributes a quarter of the signal to damp isolated fingertip noise.
+    """
+    distal = 0.75 * world[TIPS] + 0.25 * world[TIPS - 1]
+    return (distal - world[_PALM_IMG_IDX].mean(axis=0)) @ n / pw
 
 
 def finger_flexion(world: np.ndarray) -> np.ndarray:

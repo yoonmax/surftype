@@ -1,4 +1,4 @@
-"""Sentence sets. TUNING sentences were used to set thresholds; HELDOUT sentences were not."""
+"""Sentence sets. Tune only on TUNING. Reserve HELDOUT for the final synthetic regression report."""
 
 TUNING = [
     "what is the weather like today",

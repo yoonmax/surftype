@@ -51,7 +51,7 @@ def _build(language: str, n: int) -> dict[str, float]:
         if _WORD_RE.match(w):
             f = word_frequency(w, language)
             if f > 0:
-                out[w] = math.log10(f)
+                out[w] = round(math.log10(f), 4)
         if len(out) >= n:
             break
     return out

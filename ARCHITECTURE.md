@@ -115,8 +115,8 @@ its fingertips are within 0.5 key of their rest positions, the drift anchor is r
 
 Per finger (index…pinky, and thumb as `space`), three channels are computed each frame:
 
-1. `h3` **height**: (world[tip] − world[base]) · n_ref / palm_width_w. Tip height relative to its base
-   joint along the smoothed estimated desk normal. It decreases
+1. `h3` **height**: height along the smoothed desk normal relative to the mean of the four knuckles,
+   in palm widths. Blend the tip (75%) with the adjacent joint (25%) to reduce isolated landmark noise. It decreases
    when the finger presses down. Roughly viewpoint-invariant.
 2. `flex` **flexion**: the sum of the angles at MCP, PIP and DIP, from world landmarks (radians). It increases on
    a press.
@@ -124,20 +124,22 @@ Per finger (index…pinky, and thumb as `space`), three channels are computed ea
    (projected motion; inKey's `relY`).
 
 **Press depth** is a smoothed weighted mean of signed changes from idle baselines, in palm widths.
-Default h3/flex/dip weights are 1/0/0.8. Flexion stays available as a feature but reach contaminates it.
+Default h3/flex/dip weights are 1/0/0.6. Flexion stays available as a feature but reach contaminates it.
 The 2D channel changes sign with camera angle. Quiet-frame absolute deviations set noise floors for peak
-prominence and velocity. Defaults are 0.09 palm widths and 0.7 widths/s, scaled by `thumb_threshold_scale`
-for thumbs. The detector measures prominence over a trailing 250 ms window.
+prominence and velocity. Defaults are 0.074 palm widths and 0.52 widths/s, scaled by `thumb_threshold_scale`
+for thumbs. The detector measures prominence over a trailing 250 ms window. For each hand, the median
+standard deviation of five distal bone lengths over 10–20 frames must stay below `max_bone_jitter` (0.075
+palm widths). Excessive jitter interrupts presses and calibration. `engine_debug.hands` reports this state.
 
 State machine per finger (adapted from inKey's TapDetector and 0Keys' press state machine, re-implemented):
 
 ```
-IDLE ──v > v_on──▶ PRESSING (record aim point = tip position 3 frames before onset, t_onset)
+IDLE ──v > v_on──▶ PRESSING (record onset time and frame)
 PRESSING: track peak depth P and t_peak
   ├─ depth falls ≥ tap_rebound_fraction·P after the peak, and P ≥ depth_on  ─▶ CANDIDATE(t = t_peak)
   ├─ elapsed > tap_max_duration_s                                              ─▶ IDLE (slow motion / rest; reject)
   └─ hand untracked                                                            ─▶ IDLE
-CANDIDATE is held in a per-hand coupling buffer for 70 ms (200 ms for thumb isolation), then resolved:
+CANDIDATE is held in a per-hand coupling buffer for 70 ms (100 ms for thumb isolation), then resolved:
   sympathetic suppression: within ±60 ms on the same hand, keep the strongest tap;
   drop others whose P < sympathetic_ratio · P_max (neighbouring fingers co-move).
   The refractory period `tap_refractory_s` applies per finger.
@@ -158,6 +160,9 @@ duration and hand speed, for the learned model and for debugging.
 * Tap offset (key units): `o = M · (aim − (B(t) + R_f))`. Here `R_f` is the finger's rest vector mapped into the
   current palm frame, and `M` converts pixels to key pitches (lateral: `1/(pitch·pw_img)`; forward:
   `fy/(pitch·pw_img)`).
+* Compensate for one frame of depth smoothing (up to 40 ms) when estimating contact. Take the median
+  offset of the three pre-contact samples closest to 95 ms before contact. In each sample subtract 85% of
+  the median non-striking fingertip displacement to cancel shared camera movement while retaining palm reach.
 * Likelihood for key k typed by finger f: `log N(o; μ_k − home_f, Σ_k)`. The default `Σ = key_sigma²·I`; a fitted
   personal model may replace μ and Σ per (hand, finger, key). Other same-hand keys not assigned to the finger receive
   `other_finger_logprob` on top of their spatial likelihood (this models finger-identification error). Results are

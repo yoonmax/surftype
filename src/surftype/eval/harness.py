@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
+from statistics import median
 from typing import Any
 
 from ..core.config import SurfTypeConfig
 from ..core.serialization import Recording
 from ..core.types import ControlAction, ControlEvent, HandFrame, KeyCandidates
-from ..decoding import make_decoder
-from ..decoding.lexicon import Lexicon
+from ..decoding import Lexicon, make_decoder
 from ..recognition import make_engine
 from .metrics import cer, tap_metrics, wer, wpm
 
@@ -23,7 +23,9 @@ def run_pipeline(
     handframes: Sequence[HandFrame], cfg: SurfTypeConfig, lexicon: Lexicon | None = None
 ) -> dict[str, Any]:
     engine = make_engine(cfg)
-    decoder = make_decoder(cfg, lexicon) if lexicon is not None else make_decoder(cfg)
+    decoder = make_decoder(cfg, lexicon)
+    if not cfg.recognition.auto_recalibrate:
+        engine.start_calibration()
     kcs: list[KeyCandidates] = []
     controls: list[ControlEvent] = []
     per_frame: list[float] = []
@@ -67,18 +69,20 @@ def evaluate(
     *,
     lexicon: Lexicon | None = None,
     tol: float = 0.08,
+    label: str = "synthetic",
 ) -> dict[str, Any]:
     cfg = cfg or SurfTypeConfig()
     run = run_pipeline(handframes, cfg, lexicon)
     pred = _pred_taps(run["kcs"])
     st = run["state"]
-    t0 = next((h.t for h in handframes), 0.0)
-    first = min((p["t"] for p in pred), default=t0)
-    last = max((p["t"] for p in pred), default=t0)
-    dur = max(last - first, 1e-6)
+    latency = [1000 * (k.tap.t_detected - k.tap.t) for k in run["kcs"]]
+    times = [t["t"] for t in truth_taps]
+    duration = max(times) - min(times) if times else 0.0
     ref = truth_text.strip()
     return {
-        "taps": tap_metrics(truth_taps, pred, tol),
+        "taps": tap_metrics(truth_taps, pred, tol) if truth_taps else None,
+        "predicted_taps": len(pred),
+        "tap_latency_ms_median": median(latency) if latency else None,
         "text": {
             "truth": ref,
             "raw": st.raw.strip(),
@@ -88,14 +92,12 @@ def evaluate(
             "wer_raw": wer(ref, st.raw),
             "wer_corrected": wer(ref, st.corrected),
         },
-        "wpm": wpm(ref, dur) if pred else 0.0,
+        "wpm": wpm(ref[1:], duration) if duration > 0 else None,
         "controls": [c.action.value for c in run["controls"]],
         "calibration": run["calibration"],
         "engine_ms_median": run["engine_ms_median"],
         "engine_ms_p95": run["engine_ms_p95"],
-        "label": "synthetic"
-        if truth_taps and "hand" in truth_taps[0] and "finger" in truth_taps[0]
-        else "recorded",
+        "label": label,
     }
 
 
@@ -109,12 +111,12 @@ def truth_from_recording(rec: Recording) -> tuple[list[dict], str, float]:
         taps = [{"t": lb["t"], "key": lb["key"]} for lb in keys]
         tol = 0.12
     taps.sort(key=lambda x: x["t"])
-    text = ""
+    text = rec.meta.get("prompt", "")
     for lb in rec.labels:
         if lb.get("type") == "prompt":
             text = lb.get("text", "")
     if not text:
-        text = "".join(
+        text = rec.meta.get("prompt", "").join(
             " " if t["key"] == "space" else t["key"]
             for t in taps
             if len(t["key"]) == 1 or t["key"] == "space"
@@ -124,4 +126,9 @@ def truth_from_recording(rec: Recording) -> tuple[list[dict], str, float]:
 
 def evaluate_recording(rec: Recording, cfg: SurfTypeConfig | None = None, **kw: Any) -> dict[str, Any]:
     taps, text, tol = truth_from_recording(rec)
-    return evaluate(rec.handframes, taps, text, cfg, tol=tol, **kw)
+    if not rec.handframes:
+        raise ValueError("recording has no handframes")
+    if not text.strip():
+        raise ValueError("recording needs a prompt or timed key labels")
+    label = "synthetic" if rec.meta.get("synthetic") else "recorded"
+    return evaluate(rec.handframes, taps, text, cfg, tol=tol, label=label, **kw)

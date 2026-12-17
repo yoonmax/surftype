@@ -22,13 +22,13 @@ class _Hyp:
     ins: int
 
 
-def _prune(hyps: dict[tuple[int, str], _Hyp], width: int, lm_w: float) -> list[_Hyp]:
+def _prune(hyps: dict[tuple[int, int], _Hyp], width: int, lm_w: float) -> list[_Hyp]:
     ranked = sorted(hyps.values(), key=lambda h: h.score + lm_w * h.node.best, reverse=True)
     return ranked[:width]
 
 
-def _add(table: dict[tuple[int, str], _Hyp], h: _Hyp) -> None:
-    key = (id(h.node), h.text + str(h.ins))
+def _add(table: dict[tuple[int, int], _Hyp], h: _Hyp) -> None:
+    key = (id(h.node), h.ins)
     cur = table.get(key)
     if cur is None or h.score > cur.score:
         table[key] = h
@@ -54,7 +54,7 @@ def decode_word(
 
     for i in range(n):
         cand = insertions(beam)
-        table: dict[tuple[int, str], _Hyp] = {}
+        table: dict[tuple[int, int], _Hyp] = {}
         tap = taps[i]
         for h in cand:
             _add(table, _Hyp(h.score + cfg.insertion_penalty, h.node, h.text, h.ins))  # skip tap

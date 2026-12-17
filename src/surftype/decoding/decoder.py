@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from ..core.config import DecoderConfig
 from ..core.types import SPACE, KeyCandidates, TextState, WordHypothesis
@@ -36,10 +37,16 @@ class _Word:
         return "".join(_key_char(k) for k in self.taps)
 
 
+@lru_cache(maxsize=2)
+def _shared_trie(lexicon: Lexicon) -> Trie:
+    """Tries are immutable during decoding. Reuse them across isolated sessions."""
+    return Trie(lexicon)
+
+
 class WordDecoder:
     def __init__(self, cfg: DecoderConfig, lexicon: Lexicon) -> None:
         self.cfg = cfg
-        self.trie = Trie(lexicon)
+        self.trie = _shared_trie(lexicon)
         self._words: list[_Word] = []
         self._cur = _Word([])
         self._cur_dirty = True
