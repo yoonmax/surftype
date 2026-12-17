@@ -34,7 +34,7 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   to probe authorized cameras. Listing is now metadata-only unless explicitly invoked with `--probe`.
 - M4 `surftype train` supports separate timed and prompted recordings, unique local Gaussian model files
   and opt-in held-out comparisons. Tests exercise synthetic recordings only. No personal model was trained.
-  The neural temporal detector has not been trained or integrated. Latest default suite passed 139 tests,
+  At this checkpoint the default suite passed 139 tests,
   with 3 hardware checks excluded. The hardware suite passed separately. Ruff and JS syntax checks passed.
 
 - Published training and opt-in probing as `af92395`. Tracker observations now include optional raw world
@@ -42,11 +42,18 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   exclusions and Ruff clean. See TESTING.md for 160 synthetic filtered typing trials and 80 idle trials.
   High noise still fails calibration. Installed the existing locked PyTorch extra for offline M4 work.
 
+- Published the tracker-filter fix as `cf4cbe0`. Added opt-in Conv1D/GRU training and inference. Tested on
+  temporary synthetic models only. The comparison in TESTING.md shows lower corrected CER in all four
+  low-noise conditions, with an extra 33 ms of tap delay. No model was installed as the default.
+  The full suite with the train extra passed 148 tests, Ruff passed, and all three hardware checks passed
+  separately without webcam access. Local speech was synthesized to a temporary file without playback.
+
 ## Next actions
 
 1. Prioritize real data collection and high-noise robustness. Avoid tuning on HELDOUT.
 2. Verify the actual Adventurer call in H3 with `uv run surftype --window-id ID --view egocentric`.
 3. Compare personal models on separate sessions using `uv run surftype train TRAIN_DIR --holdout TEST_DIR`.
+   For timed labels, also compare `uv run --extra train surftype train --temporal TRAIN_DIR --holdout TEST_DIR`.
    Follow TESTING.md. Do not turn on the webcam without new explicit activation.
 4. Test speech routing on the actual glasses and assess local model quality on more than a smoke test.
 
@@ -63,9 +70,9 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
 ## Resume
 
 ```sh
-uv sync --locked
+uv sync --locked --extra train
 uv run surftype doctor
-uv run pytest -ra
+uv run --extra train pytest -ra
 uv run ruff check src tests scripts
 uv run surftype
 ```

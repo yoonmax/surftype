@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -45,10 +46,10 @@ class _Entry:
 
 
 class _HandState:
-    def __init__(self, hand: Handedness, cfg: SurfTypeConfig) -> None:
+    def __init__(self, hand: Handedness, cfg: SurfTypeConfig, detector: HandTapDetector) -> None:
         self.hand = hand
         self.cfg = cfg
-        self.det = HandTapDetector(cfg.recognition)
+        self.det = detector
         self.reanchor = StillnessTracker(cfg.recognition.calibration_still_speed)
         self.reset()
 
@@ -75,7 +76,13 @@ class _HandState:
 
 
 class RuleBasedEngine:
-    def __init__(self, cfg: SurfTypeConfig, personal: PersonalKeyModel | None = None) -> None:
+    def __init__(
+        self,
+        cfg: SurfTypeConfig,
+        personal: PersonalKeyModel | None = None,
+        *,
+        detector_factory: Callable[[Handedness], HandTapDetector] | None = None,
+    ) -> None:
         self.cfg = cfg
         self.rc = cfg.recognition
         if personal is None and self.rc.personal_key_model_path:
@@ -83,7 +90,10 @@ class RuleBasedEngine:
         self.mapper = KeyMapper(self.rc, personal)
         self.gestures = GestureRecognizer(cfg.gestures)
         self.calibrator = Calibrator(self.rc)
-        self.hands = {h: _HandState(h, cfg) for h in HANDS}
+        self.hands = {
+            h: _HandState(h, cfg, detector_factory(h) if detector_factory else HandTapDetector(self.rc))
+            for h in HANDS
+        }
         self._idx = 0
         self._state = CalibrationState.UNCALIBRATED
         self._frame_size = (1280, 720)
@@ -232,8 +242,10 @@ class RuleBasedEngine:
         if not samples:
             return None
         off = np.median([self._aim(cal, e, c.finger) for e in samples], axis=0)
-        margin = (c.P / max(c.depth_on, 1e-6) - 1.5) * 1.5 + (c.v / max(c.v_on, 1e-6) - 1.5) * 1.0
-        conf = 1.0 / (1.0 + math.exp(-margin))
+        conf = c.probability
+        if conf is None:
+            margin = (c.P / max(c.depth_on, 1e-6) - 1.5) * 1.5 + (c.v / max(c.v_on, 1e-6) - 1.5)
+            conf = 1.0 / (1.0 + math.exp(-margin))
         tap = TapEvent(
             t=c.t,
             t_detected=now,

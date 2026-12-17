@@ -67,9 +67,31 @@ and produced zero taps. With high noise, the baseline produced 23 false taps fac
 Checking pre-filter bone stability prevented calibration in all 40 high-noise idle trials and all 80 high-noise
 typing trials. There were zero false idle taps at the cost of rejecting that input entirely.
 
+### Synthetic temporal comparison
+
+`uv run --extra train python scripts/temporal_benchmark.py` fits temporary weights on all 12 TUNING sentences
+in both views (24 sequences, seeds 0–23, speeds cycling 20/30/40 WPM, eight epochs, 110,426 finger windows,
+1,838 positive). The same 20 HELDOUT prompts per view and speed, seeds 100–119, run through both detectors.
+Low noise and tracker filters are enabled throughout. This comparison reuses the synthetic regression set.
+Model fitting and motion checks used only tuning prompts and stationary sequences.
+
+| View | WPM | Rule corrected CER | Learned corrected CER | Learned raw CER | Learned corrected WER | Learned tap precision | Recall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Facing | 20 | 16.6% | 12.9% | 16.3% | 48.9% | 100.0% | 91.8% |
+| Facing | 40 | 25.5% | 24.4% | 26.2% | 68.4% | 99.5% | 83.8% |
+| Egocentric | 20 | 13.9% | 11.2% | 13.7% | 46.2% | 99.3% | 92.1% |
+| Egocentric | 40 | 19.3% | 16.6% | 20.0% | 46.8% | 99.3% | 88.6% |
+
+Median per-sentence engine p50 was 0.50–0.51 ms for the learned detector (one CPU thread), versus
+0.26–0.27 ms for the rule baseline. Estimated contact to emitted tap took around 267 ms versus 233 ms.
+The initial learned detector produced seven false taps in ten egocentric low-noise idle trials. After
+requiring a sustained press and rebound, it produced zero on those same trials. On seeds 10–19, both
+views had zero false taps, with all 20 low-noise idle trials calibrated and all 20 high-noise trials rejected.
+High-noise typing remains unsupported. No evaluation on a physical keyboard or blank desk has been performed.
+
 ### Personal model checks
 
-`uv run pytest tests/test_training.py` uses temporary synthetic fixtures for timed and weak alignment, extra
+`uv run --extra train pytest tests/test_training.py tests/test_temporal.py` uses temporary synthetic fixtures for timed and weak alignment, extra
 and missed taps, covariance validation, model round-trip and train/test leakage checks. For personal evaluation
 run `uv run surftype train TRAIN_DIR... --holdout TEST_DIR...` with separate unseen prompts and compare the raw
 and corrected CER/WER pairs. Omit `--holdout` only for an unscored fit. Only the fitted key distributions are

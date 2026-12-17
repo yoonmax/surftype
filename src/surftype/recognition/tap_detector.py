@@ -36,6 +36,7 @@ class Candidate:
     hand_speed: float = 0.0
     depth_on: float = 0.0
     v_on: float = 0.0
+    probability: float | None = None  # optional learned detector score
 
 
 class HandTapDetector:

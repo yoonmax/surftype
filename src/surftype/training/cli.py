@@ -26,6 +26,10 @@ def add_parser(subparsers, common):
     parser.add_argument(
         "--holdout", nargs="+", default=[], metavar="DIR", help="separate recordings with unseen prompts"
     )
+    parser.add_argument(
+        "--temporal", action="store_true", help="train an optional Conv1D/GRU tap detector from timed labels"
+    )
+    parser.add_argument("--epochs", type=int, default=8, help="temporal training passes (default 8)")
     parser.set_defaults(func=run)
 
 
@@ -51,13 +55,19 @@ def _prompts(records: list[Recording]) -> set[str]:
 
 def _scores(records: list[Recording], cfg: SurfTypeConfig) -> dict:
     rows = [evaluate_recording(r, cfg) for r in records]
-    return {
+    result = {
         key: mean(row["text"][key] for row in rows)
         for key in ("cer_raw", "cer_corrected", "wer_raw", "wer_corrected")
     }
+    if all(row["taps"] is not None for row in rows):
+        for key in ("precision", "recall", "f1"):
+            result[f"tap_{key}"] = mean(row["taps"][key] for row in rows)
+    return result
 
 
-def train(cfg: SurfTypeConfig, inputs: list[str], holdout: list[str]) -> dict:
+def train(
+    cfg: SurfTypeConfig, inputs: list[str], holdout: list[str], *, temporal: bool = False, epochs: int = 8
+) -> dict:
     seen = set()
     records = _load(inputs, seen)
     test = _load(holdout, seen)
@@ -68,6 +78,30 @@ def train(cfg: SurfTypeConfig, inputs: list[str], holdout: list[str]) -> dict:
         raise ValueError("keep synthetic and recorded sessions separate")
     # Never let an existing personal model influence the training labels or baseline.
     baseline = replace(cfg, recognition=replace(cfg.recognition, personal_key_model_path="", detector="rule"))
+    if temporal:
+        from .temporal import train_temporal
+
+        path = cfg.models_dir / f"temporal-{uuid4().hex}.npz"
+        counts = train_temporal(baseline, records, path, epochs)
+        result = {
+            "label": "synthetic" if True in kinds else "recorded",
+            "detector": "learned",
+            "samples": counts,
+            "model": str(path),
+            "holdout": None,
+        }
+        if test:
+            learned = replace(
+                baseline,
+                recognition=replace(baseline.recognition, detector="learned", learned_model_path=str(path)),
+            )
+            result["holdout"] = {
+                "recordings": len(test),
+                "baseline": _scores(test, baseline),
+                "learned": _scores(test, learned),
+            }
+        return result
+
     samples = []
     counts = {"timed": 0, "weak": 0}
     for rec in records:
@@ -108,7 +142,13 @@ def train(cfg: SurfTypeConfig, inputs: list[str], holdout: list[str]) -> dict:
 
 def run(args):
     try:
-        report = train(load_config(args.config), args.recordings, args.holdout)
+        report = train(
+            load_config(args.config),
+            args.recordings,
+            args.holdout,
+            temporal=args.temporal,
+            epochs=args.epochs,
+        )
         print(json.dumps(report, indent=2, allow_nan=False))
         return 0
     except (OSError, ValueError, TypeError, KeyError) as exc:

@@ -4,6 +4,8 @@ All notable changes. Dates are UTC.
 
 ## [Unreleased]
 ### Added
+- Optional Conv1D/GRU tap detector with shared online and training windows, local numeric weight files,
+  explicit model selection and a held-out benchmark. The rule detector remains the default.
 - Keep raw world landmarks in local recordings and use them for depth reliability and tap timing.
   Added synthetic tracker-filter and idle benchmarks. Older landmark recordings still replay.
 - M4 `surftype train` aligns timed keys and weak blank-surface prompts, fits local Gaussian key distributions

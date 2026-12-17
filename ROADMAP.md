@@ -8,7 +8,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · 🔒 blocke
 | **M1** Camera & hand tracking | 🟡 | Webcam, file-replay and ScreenCaptureKit window sources; MediaPipe tracker; runtime; UI. M1 checkpoint verified on replay and a dedicated ScreenCaptureKit window. Webcam H1 pending |
 | **M2** Basic invisible keyboard | 🟡 | Rule-based calibration, tap detector, key mapper, gestures, beam-search decoder. Integrated with capture, tracker, session and debug telemetry. Synthetic trials measured with and without tracker smoothing. Pre-filter stability checks reject noisy idle motion. High noise prevents calibration. H2 and real held-out results needed |
 | **M3** Meta glasses connection | 🔒 🟡 | Explicit window selection and live capture controls implemented. ScreenCaptureKit verified. Awaiting Adventurer POV and a live call to a second account |
-| **M4** Personalised typing model | 🟡 | Timed and weak label alignment, Gaussian key fitting, local model loading and separate holdout evaluation tested synthetically. Personal data and learned temporal detector pending |
+| **M4** Personalised typing model | 🟡 | Gaussian key fitting and an optional Conv1D/GRU tap detector trained and compared synthetically. Needs personal data and real held-out evaluation |
 | **M5** AI + audio loop | 🟡 | Local qwen3:8b answer and macOS speech-to-file verified. Call routing via BlackHole and playback on glasses pending |
 | **M6** Optimisation & polish | 🟡 | One-command startup verified with local services. Remaining work includes latency, robustness, UI polish, iPhone/DAT re-evaluation (needs full Xcode; DAT does not list Adventurer) |
 

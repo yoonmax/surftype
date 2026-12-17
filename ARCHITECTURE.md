@@ -158,6 +158,22 @@ CANDIDATE is held in a per-hand coupling buffer for 70 ms (100 ms for thumb isol
 margin of `P` over `depth_on` and `v` over `v_on`. TapEvent.features carries `P`, `v`, the per-channel depths,
 duration and hand speed, for the learned model and for debugging.
 
+#### Optional learned detector
+
+With `recognition.detector = "learned"`, the same engine uses a per-hand temporal detector and a shared
+local model. Both fitting and inference call the same window builder after calibration, validity checks and
+gesture suppression. It discards incomplete windows, missing observations and gaps longer than 100 ms.
+Each 15-sample window is resampled at 30 Hz. Contact is sample 10 (zero-based), leaving four samples for
+release. Each finger supplies changes in height, flexion and projected dip plus height and dip relative to
+the hand mean. A shared Conv1D (16 channels, kernel 3) and GRU (12 hidden units) produce five sigmoid scores,
+one per finger. Scores are model outputs, without a probability calibration guarantee.
+
+A candidate needs a local maximum of at least 0.90, positive descent and rebound, and sufficient motion
+across multiple samples. Average the height changes before and after contact, combine with projected dip
+using weights 1 and 0.6, and require 80% of the rule detector's minimum depth and half its minimum velocity.
+Apply the shared refractory, multi-finger and thumb checks. Aim estimation, key distributions and all control
+events use the existing pipeline. The model is optional. A missing or invalid configured model fails visibly.
+
 ### 5.5 Key mapping (TouchInsight-style probabilistic)
 
 * Layout (`core/layout.py`): QWERTY key centres in key-pitch units. The `a` key is at (0, 0); `+x` points
@@ -254,9 +270,13 @@ normal use needs no screen.
   key distributions to the prompt, skipping missed or extra presses. Require a compatible finger and a candidate
   for each match. Discard the alignment below 60% coverage of the longer sequence. Thumbs delimit words but
   do not train Gaussian key offsets. Timestamped labels take precedence over the prompt for fitting.
-* Planned temporal models (M4, PyTorch, optional extra `[train]`): (a) a tap/no-tap and finger detector over 15–41-frame
-  landmark windows (Conv1D → GRU, after inKey's trainer); (b) a per-user key model (refitted Gaussians first, then
-  an MLP). Each is compared against the rule-based baseline on held-out sentences.
+* `train --temporal` requires contact times. Annotated taps can specify the active finger. Keyboard labels
+  use the QWERTY finger assignment. A space with unknown thumb side excludes both thumbs near that contact.
+  Positives are within 40 ms of contact. The surrounding band out to 100 ms is ignored for the affected finger.
+  Training uses weighted binary cross entropy and AdamW for eight epochs by default. The versioned NPZ
+  contains only numeric parameters. Pickle loading is disabled. Check names, shapes, dtypes and finiteness
+  before inference. PyTorch is imported lazily through the optional `train` extra. The comparison runs both
+  detectors with the same decoder and without personal Gaussian adaptation to isolate the detector change.
 * `sim/` is a kinematic two-hand simulator. It produces realistic 21-landmark world and image streams for typing a
   given text from a chosen camera view (`facing` / `egocentric`), with noise, dropouts, drift and head motion, and
   with ground-truth taps. Use it for regression tests and for tuning. **Synthetic accuracy is never reported as

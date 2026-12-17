@@ -47,5 +47,19 @@ and word error rates. To enable a model, set `personal_key_model_path` in the `[
 `~/.surftype/config.toml` to the reported path, then restart. Each run creates a separate local file.
 Real personalized accuracy is untested. See [synthetic results](TESTING.md#synthetic-held-out-results-2026-12-17).
 
+### Experimental temporal detector
+
+For recordings with timed key or tap labels, train the optional local PyTorch detector and compare on
+separate prompts. A prompt alone cannot supply contact times.
+
+```sh
+uv run --extra train surftype train --temporal TRAIN_DIR ANOTHER_TRAIN_DIR --holdout TEST_DIR
+```
+
+Review tap precision, recall and text error rates. To try the model, set `detector = "learned"` and
+`learned_model_path` to the reported NPZ path in `[recognition]`, then launch with
+`uv run --extra train surftype`. Set `detector = "rule"` to return to the default. No weights are bundled.
+The detector has only been evaluated on synthetic data.
+
 Documentation: [PROJECT_SPEC.md](PROJECT_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [RESEARCH.md](RESEARCH.md) ·
 [TESTING.md](TESTING.md) · [AGENTS.md](AGENTS.md)
