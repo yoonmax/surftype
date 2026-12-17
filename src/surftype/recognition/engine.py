@@ -79,10 +79,7 @@ class RuleBasedEngine:
         self.cfg = cfg
         self.rc = cfg.recognition
         if personal is None and self.rc.personal_key_model_path:
-            try:
-                personal = PersonalKeyModel.load(self.rc.personal_key_model_path)
-            except (OSError, ValueError, KeyError):
-                personal = None
+            personal = PersonalKeyModel.load(self.rc.personal_key_model_path)
         self.mapper = KeyMapper(self.rc, personal)
         self.gestures = GestureRecognizer(cfg.gestures)
         self.calibrator = Calibrator(self.rc)
@@ -107,7 +104,6 @@ class RuleBasedEngine:
     def reset(self) -> None:
         self.start_calibration()
         self._state = CalibrationState.UNCALIBRATED
-        self._idx = 0
 
     # ------------------------------------------------------------------ main loop
     def process(self, hf: HandFrame) -> list[KeyCandidates | ControlEvent]:

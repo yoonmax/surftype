@@ -132,6 +132,9 @@
     else setV("st-llm", "-");
     const dbg = pick(st, ["engine_debug", "debug_state", "debug"]);
     S.debug = dbg && typeof dbg === "object" ? dbg : null;
+    if (running && Object.values(S.debug?.hands || {}).some(h => h.unreliable)) {
+      setV("st-track", "unstable depth", "warn");
+    }
     const hasPreview = running && pick(st, ["source.connected"]) !== false;
     $("stage-empty").textContent = running ? (src.error || "Waiting for video…") : "Capture off. Press Start.";
     $("stage-empty").hidden = !!S.previewSize && hasPreview;

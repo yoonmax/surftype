@@ -150,7 +150,9 @@ class Pipeline:
         return self.finished
 
     # ------------------------------------------------------------------ lifecycle
-    def start(self, *, wait_for_activation: bool = False) -> None:
+    def start(
+        self, *, wait_for_activation: bool = False, record_prompt: str | None = None, record_video: bool = False
+    ) -> None:
         if self._started:
             return
         self._build()
@@ -160,6 +162,9 @@ class Pipeline:
             self._source.open()
         self._started = True
         self._stop.clear()
+        if record_prompt is not None:
+            # Arm before the first read. Fast replay otherwise loses its first calibration frames.
+            self.start_recording(prompt=record_prompt, save_video=record_video)
         self._spawn_processing()
         self._stats_thread = threading.Thread(target=self._stats_loop, name="stats", daemon=True)
         self._stats_thread.start()

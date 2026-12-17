@@ -7,8 +7,9 @@ import logging
 from ..core.config import SurfTypeConfig
 from ..core.interfaces import RecognitionEngine
 from .engine import RuleBasedEngine
+from .personal import PersonalKeyModel
 
-__all__ = ["RuleBasedEngine", "make_engine"]
+__all__ = ["PersonalKeyModel", "RuleBasedEngine", "make_engine"]
 
 log = logging.getLogger(__name__)
 

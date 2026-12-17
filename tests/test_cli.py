@@ -174,11 +174,17 @@ def test_record_command_writes_recording(cfg_file, synth_video, fake_tracker, tm
     rec_dir = tmp_path / "data" / "recordings"
     dirs = list(rec_dir.iterdir())
     assert len(dirs) == 1 and "cli-test" in dirs[0].name and (dirs[0] / "meta.json").exists()
+    assert len((dirs[0] / "handframes.jsonl").read_text().splitlines()) == 30
 
 
-def test_sources_lists_without_crashing(cfg_file, capsys):
+def test_sources_lists_without_opening_cameras(cfg_file, capsys, monkeypatch):
+    from surftype.camera import permissions, screen
+
+    monkeypatch.setattr(permissions, "camera_permission", lambda: "authorized")
+    monkeypatch.setattr(screen, "list_windows", lambda: [])
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *args: pytest.fail("implicit camera access"))
     assert cli.main(["sources", "--config", cfg_file]) == 0
     out = capsys.readouterr().out
-    assert "Webcams" in out and "Capturable windows" in out
+    assert "Webcams" in out and "Capturable windows" in out and "--probe" in out
 
 

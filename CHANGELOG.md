@@ -4,6 +4,10 @@ All notable changes. Dates are UTC.
 
 ## [Unreleased]
 ### Added
+- M4 `surftype train` aligns timed keys and weak blank-surface prompts, fits local Gaussian key distributions
+  and compares a separate held-out set against the default layout. New model paths are unique and opt-in.
+- Preserve the initial calibration frames when recording fast replay. Report unstable depth in the UI.
+  Source listing now requires explicit `--probe` to open a webcam, regardless of OS authorization.
 - M5 optional app-owned Ollama startup and shutdown, loopback-only requests with no HTTP redirects or proxies,
   service telemetry and a hardware-marked local question-to-speech test with no audible playback.
 - M3 explicit live activation, camera release on Stop, scoped ScreenCaptureKit call selection and restart

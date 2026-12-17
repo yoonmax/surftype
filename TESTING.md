@@ -46,6 +46,14 @@ For a single trial use `uv run surftype eval sim --view egocentric --noise low -
 tap metrics and measured WPM are unavailable. Timed labels use first-to-last key intervals and exclude the first
 character from WPM. Keep personal test prompts and recordings separate from tuning and training.
 
+### Personal model checks
+
+`uv run pytest tests/test_training.py` uses temporary synthetic fixtures for timed and weak alignment, extra
+and missed taps, covariance validation, model round-trip and train/test leakage checks. For personal evaluation
+run `uv run surftype train TRAIN_DIR... --holdout TEST_DIR...` with separate unseen prompts and compare the raw
+and corrected CER/WER pairs. Omit `--holdout` only for an unscored fit. Only the fitted key distributions are
+saved in the model. Personal improvement and the 90% target are untested.
+
 ## 3. Hardware verification procedures (need the user)
 
 ### H1 — Webcam live tracking (M1)
@@ -87,8 +95,9 @@ character from WPM. Keep personal test prompts and recordings separate from tuni
 | 2026-12-17 | M1 inference only | cached MediaPipe two-hand photo, 10 warm-ups then 100 frames, CPU | p50 5.31 ms, p95 5.46 ms | verified |
 | 2026-12-17 | M1 ScreenCaptureKit | dedicated changing-color AppKit window, matched by PID and title | 13 unique frames via SCStream | verified, no call involved |
 | 2026-12-17 | ScreenCaptureKit open, stop and reopen | own AppKit color window | both streams produced changing frames from the bound window | verified |
+| 2026-12-17 | Run command and local UI | no browser, capture off | all components loaded, zero frames, preview HTTP 204, model and speech ready, app-owned server exited cleanly | verified |
 | 2026-12-17 | Local answer and synthesis | explicit fixed synthetic key sequence, qwen3:8b, macOS say to temporary AIFF | correct arithmetic, 3.20 s to first chunk, 3.34 s to answer, 72,304 audio bytes | verified once, no speaker output |
-| 2026-12-17 | Webcam access from agent shell | built-in camera | not authorized (expected: agent shell lacks permission) | ⏳ needs H1 |
+| 2026-12-17 | Webcam permissions | macOS AVFoundation | authorization granted. Live hand-tracking check deferred. Listing now requires explicit --probe to open devices | H1 untested |
 
 Targets (PROJECT_SPEC §14) — status:
 

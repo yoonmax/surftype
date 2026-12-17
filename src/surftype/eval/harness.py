@@ -116,7 +116,7 @@ def truth_from_recording(rec: Recording) -> tuple[list[dict], str, float]:
         if lb.get("type") == "prompt":
             text = lb.get("text", "")
     if not text:
-        text = rec.meta.get("prompt", "").join(
+        text = "".join(
             " " if t["key"] == "space" else t["key"]
             for t in taps
             if len(t["key"]) == 1 or t["key"] == "space"

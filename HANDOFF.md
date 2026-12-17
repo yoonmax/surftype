@@ -14,7 +14,7 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   includes actual MediaPipe on a photo in file replay and a separate synthetic landmark sequence through the
   tracker filters and session. Neither establishes real typing accuracy. Noise, drift and missed taps need work.
 - M1 inference on the cached two-hand image measured 5.31 ms p50 and 5.46 ms p95. A dedicated AppKit test
-  window delivered 13 changing frames via ScreenCaptureKit. No user camera, chat window or glasses were captured.
+  window delivered 13 changing frames via ScreenCaptureKit. This test used only its own window.
 
 - M2 integration pushed as `21c7c30`. Subsequent tuning used only TUNING sentences. On the first four at
   30 WPM, seeds 0–3, low noise, mean synthetic raw CER went from 46.4% to 15.1% egocentric and 28.3% to
@@ -28,16 +28,26 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   Real local answer and AIFF synthesis passed twice with synthetic keys. First run 3.20 s to first chunk,
   second 1.01 s. 134 default tests and all three opt-in checks passed. No audio was played.
 
+- Local assistant checkpoint `b983eda`. The actual run command and local WebSocket were checked with capture
+  off. All three components loaded, preview returned HTTP 204, both services reported ready, and exit closed
+  the app-owned server. Leave the webcam off without explicit activation. Previous source listing attempted
+  to probe authorized cameras. Listing is now metadata-only unless explicitly invoked with `--probe`.
+- M4 `surftype train` supports separate timed and prompted recordings, unique local Gaussian model files
+  and opt-in held-out comparisons. Tests exercise synthetic recordings only. No personal model was trained.
+  The neural temporal detector has not been trained or integrated. Latest default suite passed 139 tests,
+  with 3 hardware checks excluded. The hardware suite passed separately. Ruff and JS syntax checks passed.
+
 ## Next actions
 
 1. Prioritize real data collection and high-noise robustness. Avoid tuning on HELDOUT.
 2. Verify the actual Adventurer call in H3 with `uv run surftype --window-id ID --view egocentric`.
-3. Use the existing Gaussian fitter with aligned physical and prompt labels for M4. Compare on separate sessions.
+3. Compare personal models on separate sessions using `uv run surftype train TRAIN_DIR --holdout TEST_DIR`.
+   Follow TESTING.md. Do not turn on the webcam without new explicit activation.
 4. Test speech routing on the actual glasses and assess local model quality on more than a smoke test.
 
 ## Verification still needed
 
-- H1/H2 require deliberate webcam permission and the owner's blank-desk typing. Start a recording **before**
+- H1/H2 require the owner's deliberate activation and blank-desk typing. Start a recording **before**
   resting at home row to include calibration. No personal recording is present here.
 - H3 requires confirming Adventurer supports POV calling, an active call to a second account on the Mac and
   selection of the call video. A single-window transport test cannot confirm Adventurer compatibility.

@@ -7,10 +7,10 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · 🔒 blocke
 | **M0** Research & feasibility | ✅ | Environment inspected; prior art and licences documented (RESEARCH.md); architecture and contracts defined; public repo created |
 | **M1** Camera & hand tracking | 🟡 | Webcam, file-replay and ScreenCaptureKit window sources; MediaPipe tracker; runtime; UI. M1 checkpoint verified on replay and a dedicated ScreenCaptureKit window. Webcam H1 pending |
 | **M2** Basic invisible keyboard | 🟡 | Rule-based calibration, tap detector, key mapper, gestures, beam-search decoder. Integrated with capture, tracker, session and debug telemetry. 160 synthetic trials measured. High noise prevents calibration. H2 and real held-out results needed |
-| **M3** Meta glasses connection | 🔒 🟡 | Explicit window selection and live capture controls implemented. Needs: user confirms Adventurer supports WhatsApp POV video calls; second WhatsApp account on the Mac; Screen Recording permission |
-| **M4** Personalised typing model | ⬜ | Recorder, training UI and Gaussian fitter present. Next, Conv1D+GRU tap/finger model, personal key Gaussians, weak labels, held-out evaluation |
+| **M3** Meta glasses connection | 🔒 🟡 | Explicit window selection and live capture controls implemented. ScreenCaptureKit verified. Awaiting Adventurer POV and a live call to a second account |
+| **M4** Personalised typing model | 🟡 | Timed and weak label alignment, Gaussian key fitting, local model loading and separate holdout evaluation tested synthetically. Personal data and learned temporal detector pending |
 | **M5** AI + audio loop | 🟡 | Local qwen3:8b answer and macOS speech-to-file verified. Call routing via BlackHole and playback on glasses pending |
-| **M6** Optimisation & polish | ⬜ | Throughput, latency, robustness, UI polish (creative pass), one-command startup, iPhone/DAT re-evaluation (needs full Xcode; DAT does not list Adventurer) |
+| **M6** Optimisation & polish | 🟡 | One-command startup verified with local services. Remaining work includes latency, robustness, UI polish, iPhone/DAT re-evaluation (needs full Xcode; DAT does not list Adventurer) |
 
 ## Next concrete tasks
 See HANDOFF.md → "Next actions" (kept authoritative there).

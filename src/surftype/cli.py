@@ -239,8 +239,8 @@ def cmd_record(args: argparse.Namespace) -> int:
     cfg = _config_from_args(args)
     pipeline = Pipeline(cfg, with_recognition=False)
     try:
-        pipeline.start()
-        path = pipeline.start_recording(prompt=args.prompt, save_video=args.video)
+        pipeline.start(record_prompt=args.prompt, record_video=args.video)
+        path = pipeline.recording_status()["path"]
     except Exception as exc:  # noqa: BLE001
         print(f"error: {exc}", file=sys.stderr)
         pipeline.stop()
@@ -267,7 +267,7 @@ def cmd_record(args: argparse.Namespace) -> int:
 
 
 def cmd_sources(args: argparse.Namespace) -> int:
-    from .camera.permissions import camera_hint, camera_permission, screen_hint, screen_permission
+    from .camera.permissions import camera_permission, screen_hint, screen_permission
     from .camera.screen import list_windows
 
     perm = camera_permission()
@@ -282,7 +282,7 @@ def cmd_sources(args: argparse.Namespace) -> int:
             pass
     for i, name in enumerate(names):
         print(f"  index {i}: {name}")
-    if perm == "authorized" or args.probe:
+    if args.probe:
         import cv2
 
         backend = getattr(cv2, "CAP_AVFOUNDATION", cv2.CAP_ANY)
@@ -294,7 +294,7 @@ def cmd_sources(args: argparse.Namespace) -> int:
                 print(f"  probe {i}: opens ({size})")
             cap.release()
     else:
-        print(f"  (not probing: {camera_hint(perm)} Use --probe to try anyway.)")
+        print("  (listing only, use --probe to open cameras explicitly)")
     sp = screen_permission()
     print(f"\nCapturable windows (screen recording permission: {sp})")
     if sp == "denied":

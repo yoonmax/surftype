@@ -23,6 +23,8 @@ config.toml
 
 # Personal data: recordings, training data, transcripts, models (live in ~/.surftype)
 recordings/
+models/
+personal-*.json
 data/
 *.mp4
 *.mov

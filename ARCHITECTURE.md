@@ -237,12 +237,20 @@ normal use needs no screen.
 
 * The recording format is defined in `core/serialization.py`. Recordings are always local
   (`~/.surftype/recordings/`) and git-ignored.
+* `uv run surftype train TRAIN_DIR... --holdout TEST_DIR...` replays each recording independently with a fresh
+  rule engine and no prior personal model. It never opens a camera or contacts the assistant. It rejects duplicate
+  landmark files, shared train/test prompts and mixtures of marked synthetic and recorded data. Training creates a
+  new randomly named JSON file under the local models directory, with no raw text or frames. Its optional
+  held-out report compares mean CER and WER before and after fitting. Users opt into a model by setting
+  `recognition.personal_key_model_path`. Invalid models fail visibly. The detector remains rule-based.
 * Physical-keyboard label capture: the UI's training page records keydown timestamps in the browser (no global key
-  logging). Each keystroke is aligned to the detected tap nearest in time (±120 ms), which gives (tap features, key)
+  logging). Each keystroke is aligned one-to-one to the nearest compatible tap (±120 ms), which gives (tap features, key)
   pairs.
-* Blank-surface prompts: a known prompt text gives weak labels. DTW/edit-distance alignment between the detected
-  tap sequence and the prompt characters assigns keys (TypeNet-style weak supervision).
-* Learned models (M4, PyTorch, optional extra `[train]`): (a) a tap/no-tap and finger detector over 15–41-frame
+* Blank-surface prompts: a known prompt text gives weak labels. Weighted edit distance aligns the detected
+  key distributions to the prompt, skipping missed or extra presses. Require a compatible finger and a candidate
+  for each match. Discard the alignment below 60% coverage of the longer sequence. Thumbs delimit words but
+  do not train Gaussian key offsets. Timestamped labels take precedence over the prompt for fitting.
+* Planned temporal models (M4, PyTorch, optional extra `[train]`): (a) a tap/no-tap and finger detector over 15–41-frame
   landmark windows (Conv1D → GRU, after inKey's trainer); (b) a per-user key model (refitted Gaussians first, then
   an MLP). Each is compared against the rule-based baseline on held-out sentences.
 * `sim/` is a kinematic two-hand simulator. It produces realistic 21-landmark world and image streams for typing a

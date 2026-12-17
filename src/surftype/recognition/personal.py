@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..core.layout import home_pos, key_pos
+from ..core.layout import KEY_FINGER, home_pos, key_pos
 from ..core.types import Finger, Handedness
 
 
@@ -73,11 +73,26 @@ class PersonalKeyModel:
     @classmethod
     def load(cls, path: str | Path) -> PersonalKeyModel:
         d = json.loads(Path(path).expanduser().read_text())
+        if d.get("version") != 1 or not d.get("keys"):
+            raise ValueError("unsupported or empty personal key model")
         m = cls(d.get("prior_sigma", 0.45), d.get("kappa", 5.0))
         for r in d["keys"]:
-            m.params[(r["hand"], int(r["finger"]), r["key"])] = KeyGaussian(
-                (r["mu"][0], r["mu"][1]),
-                ((r["cov"][0][0], r["cov"][0][1]), (r["cov"][1][0], r["cov"][1][1])),
+            hand, finger = Handedness(r["hand"]), Finger(r["finger"])
+            mu, cov = np.asarray(r["mu"], dtype=float), np.asarray(r["cov"], dtype=float)
+            if (
+                r["key"] not in KEY_FINGER
+                or finger == Finger.THUMB
+                or mu.shape != (2,)
+                or cov.shape != (2, 2)
+                or not np.isfinite(mu).all()
+                or not np.isfinite(cov).all()
+                or not np.allclose(cov.T, cov)
+                or np.linalg.eigvalsh(cov).min() <= 0
+            ):
+                raise ValueError("invalid key model distribution")
+            m.params[(hand.value, int(finger), r["key"])] = KeyGaussian(
+                (float(mu[0]), float(mu[1])),
+                ((float(cov[0, 0]), float(cov[0, 1])), (float(cov[1, 0]), float(cov[1, 1]))),
                 r.get("n", 0),
             )
         return m

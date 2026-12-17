@@ -31,5 +31,21 @@ MediaPipe hand model. The English lexicon comes from the installed wordfreq pack
   [local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
   Speech uses macOS `say`. See [hardware tests](TESTING.md) for optional BlackHole call routing.
 
+## Personalize key positions locally
+
+Start capture in Compose, then choose a prompt in Training. Start recording, rest for two seconds, type the
+prompt and pause for one second before stopping. Use the focused training field for physical-key labels,
+or type on the blank desk for prompt alignment. Video is optional. Save several separate sessions and reserve
+different prompts for testing.
+
+```sh
+uv run surftype train TRAIN_DIR ANOTHER_TRAIN_DIR --holdout TEST_DIR
+```
+
+Use your own recording directories in place of those arguments. Compare the baseline and personal character
+and word error rates. To enable a model, set `personal_key_model_path` in the `[recognition]` section of
+`~/.surftype/config.toml` to the reported path, then restart. Each run creates a separate local file.
+Real personalized accuracy is untested. See [synthetic results](TESTING.md#synthetic-held-out-results-2026-12-17).
+
 Documentation: [PROJECT_SPEC.md](PROJECT_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [RESEARCH.md](RESEARCH.md) ·
 [TESTING.md](TESTING.md) · [AGENTS.md](AGENTS.md)
