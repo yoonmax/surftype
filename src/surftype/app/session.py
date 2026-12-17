@@ -115,6 +115,9 @@ class SurfSession:
         if w is not None and w.is_alive() and w is not threading.current_thread():
             w.join(timeout=3)
         self.speaker.stop()
+        close = getattr(self.speaker, "close", None)
+        if callable(close):
+            close()
 
     # ----------------------------------------------------------------- submit
     def _submit(self) -> None:

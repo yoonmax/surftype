@@ -174,3 +174,44 @@ def test_repair_guard_rejects_added_content():
     assert accept_repair("whta is the moon", "What is the moon") == "What is the moon"
     assert accept_repair("whta is the moon", "What is the moon? It is a satellite of Earth orbiting.") is None
     assert accept_repair("hi", None) is None
+@pytest.mark.parametrize("url", [
+    "https://example.com", "http://127.0.0.1.example.com", "http://127.0.0.1@host",
+    "http://user@localhost", "http://localhost/remote", "file:///tmp/path",
+])
+def test_ollama_rejects_nonlocal_endpoints(url):
+    cfg = SurfTypeConfig()
+    cfg.assistant.ollama_url = url
+    with pytest.raises(ValueError, match="loopback"):
+        make_llm(cfg)
+
+
+def test_ollama_rejects_cloud_model():
+    cfg = SurfTypeConfig()
+    cfg.assistant.model = "example:8b-cloud"
+    with pytest.raises(ValueError, match="locally"):
+        make_llm(cfg)
+
+
+def test_local_server_only_stops_the_child_it_started(monkeypatch):
+    from unittest.mock import Mock
+
+    from surftype.assistant import local
+
+    child = Mock()
+    child.poll.return_value = None
+    popen = Mock(return_value=child)
+    monkeypatch.setattr(local.shutil, "which", lambda name: "/usr/local/bin/ollama")
+    monkeypatch.setattr(local.subprocess, "Popen", popen)
+    monkeypatch.setattr(local, "_listening", Mock(side_effect=[True, False, True]))
+    server = local.LocalServer(SurfTypeConfig().assistant)
+    server.start()
+    server.close()
+    popen.assert_not_called()
+    server.start()
+    server.start()
+    popen.assert_called_once()
+    env = popen.call_args.kwargs["env"]
+    assert env["OLLAMA_NO_CLOUD"] == "1" and env["OLLAMA_HOST"] == "127.0.0.1:11434"
+    server.close()
+    server.close()
+    child.terminate.assert_called_once()

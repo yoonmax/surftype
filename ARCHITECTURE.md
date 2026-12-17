@@ -213,6 +213,10 @@ duration and hand speed, for the learned model and for debugging.
 * `SurfSession` owns the decoder, the conversation history, the submit flow and the speech triggers. Partial text
   is never sent to the LLM. Submit = `decoder.finalize()` → check for unresolved ambiguity → publish `question` → stream the answer from the LLM →
   speak it sentence by sentence as the chunks arrive (lower perceived latency).
+* The run command can start an app-owned `ollama serve` on the default loopback port with
+  `OLLAMA_NO_CLOUD=1`. Disable via `assistant.auto_start_ollama = false`. A running service remains under
+  its owner's control. The client only accepts loopback HTTP endpoints, rejects cloud model tags, and
+  bypasses proxies and redirects. The stats thread checks assistant and audio availability every five seconds.
 * `assistant/ollama.py`: an HTTP client for the Ollama REST API (`/api/chat`, streaming) using the standard
   library or aiohttp. No API keys. The system prompt asks for short spoken answers. History is kept to
   `keep_context_turns`.

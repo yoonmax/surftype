@@ -4,6 +4,8 @@ All notable changes. Dates are UTC.
 
 ## [Unreleased]
 ### Added
+- M5 optional app-owned Ollama startup and shutdown, loopback-only requests with no HTTP redirects or proxies,
+  service telemetry and a hardware-marked local question-to-speech test with no audible playback.
 - M3 explicit live activation, camera release on Stop, scoped ScreenCaptureKit call selection and restart
   tests. Restricted the UI to loopback and same-origin browser requests. Suppress gesture controls during recording.
 - M2 motion compensation using the other fingertips, timestamp-based aim, distal bone jitter rejection and

@@ -25,8 +25,11 @@ MediaPipe hand model. The English lexicon comes from the installed wordfreq pack
 - `uv run surftype --file PATH --view egocentric` replays your own imported POV video.
 - For a supported Adventurer POV call, identify your own WhatsApp **call** with `uv run surftype sources`.
   Use `uv run surftype --window-id ID --view egocentric` and select Start. Stop releases the live source.
-- Answers require a local Ollama server with the configured model (default `qwen3:8b`). Speech uses macOS
-  `say`. See [hardware tests](TESTING.md) for optional BlackHole call routing.
+- Answers use [Ollama](https://ollama.com/) and the configured local model (default
+  [qwen3:8b](https://ollama.com/library/qwen3:8b)). Install Ollama and pull the model once. SurfType can
+  start its own local-only server on launch and stops it on exit. If you run your own server, enable
+  [local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+  Speech uses macOS `say`. See [hardware tests](TESTING.md) for optional BlackHole call routing.
 
 Documentation: [PROJECT_SPEC.md](PROJECT_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [RESEARCH.md](RESEARCH.md) ·
 [TESTING.md](TESTING.md) · [AGENTS.md](AGENTS.md)

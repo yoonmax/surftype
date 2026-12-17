@@ -117,6 +117,7 @@ class DecoderConfig:
 @dataclass
 class AssistantConfig:
     backend: str = "ollama"
+    auto_start_ollama: bool = True  # launch a local-only child for the default server when absent
     ollama_url: str = "http://127.0.0.1:11434"
     model: str = "qwen3:8b"
     max_answer_sentences: int = 3

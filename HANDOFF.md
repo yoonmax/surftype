@@ -23,14 +23,17 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
 - Published the synthetic evaluation checkpoint as `67d0053`. M3 live capture now waits for activation in
   the UI, releases on Stop, and pins the selected call by process and window. Start/restart passed the
   hardware-marked test on its own generated window. 126 default tests passed, two hardware exclusions.
-- Installed Ollama and verified the configured qwen3:8b download (5.2 GB). Local answer test next.
+- M3 capture checkpoint `938f1ee`. Installed Ollama and verified qwen3:8b (5.2 GB). The app now starts
+  its own local-only Ollama process when needed on the default port. Existing servers are left alone.
+  Real local answer and AIFF synthesis passed twice with synthetic keys. First run 3.20 s to first chunk,
+  second 1.01 s. 134 default tests and all three opt-in checks passed. No audio was played.
 
 ## Next actions
 
 1. Prioritize real data collection and high-noise robustness. Avoid tuning on HELDOUT.
 2. Verify the actual Adventurer call in H3 with `uv run surftype --window-id ID --view egocentric`.
 3. Use the existing Gaussian fitter with aligned physical and prompt labels for M4. Compare on separate sessions.
-4. Keep the answer path local, test speech routing and exercise the assistant with a local model when available.
+4. Test speech routing on the actual glasses and assess local model quality on more than a smoke test.
 
 ## Verification still needed
 
@@ -38,8 +41,8 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   resting at home row to include calibration. No personal recording is present here.
 - H3 requires confirming Adventurer supports POV calling, an active call to a second account on the Mac and
   selection of the call video. A single-window transport test cannot confirm Adventurer compatibility.
-- H4 requires local Ollama with a pulled model and optionally BlackHole 2ch (admin install) for the call.
-  Neither was available at recovery. `say` lists 184 voices. The configured default is `qwen3:8b`.
+- H4 still requires a call audio route, e.g. BlackHole 2ch (admin install). macOS `say` lists 184 voices.
+  Doctor runs a passive check. If the app is closed, an idle Ollama server can legitimately be absent.
 - Native iPhone/DAT feasibility remains open. See [research](RESEARCH.md) before drawing device conclusions.
 
 ## Resume

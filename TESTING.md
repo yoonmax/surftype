@@ -87,6 +87,7 @@ character from WPM. Keep personal test prompts and recordings separate from tuni
 | 2026-12-17 | M1 inference only | cached MediaPipe two-hand photo, 10 warm-ups then 100 frames, CPU | p50 5.31 ms, p95 5.46 ms | verified |
 | 2026-12-17 | M1 ScreenCaptureKit | dedicated changing-color AppKit window, matched by PID and title | 13 unique frames via SCStream | verified, no call involved |
 | 2026-12-17 | ScreenCaptureKit open, stop and reopen | own AppKit color window | both streams produced changing frames from the bound window | verified |
+| 2026-12-17 | Local answer and synthesis | explicit fixed synthetic key sequence, qwen3:8b, macOS say to temporary AIFF | correct arithmetic, 3.20 s to first chunk, 3.34 s to answer, 72,304 audio bytes | verified once, no speaker output |
 | 2026-12-17 | Webcam access from agent shell | built-in camera | not authorized (expected: agent shell lacks permission) | ⏳ needs H1 |
 
 Targets (PROJECT_SPEC §14) — status:

@@ -112,6 +112,7 @@ class Pipeline:
         self._generation = 0
         self._calibration = CalibrationState.UNCALIBRATED
         self._warnings: list[str] = []
+        self._services: dict[str, dict] = {}
 
         self._latest_frame: Frame | None = None
         self._preview_lock = threading.Lock()
@@ -524,6 +525,7 @@ class Pipeline:
             "calibration_state": self._calibration.value,
             "recognition_active": self._recognition_active,
             "source": to_jsonable(sstats),
+            **self._services,
             "recording": self.recording_status(),
             "finished": self.finished,
         }
@@ -560,8 +562,18 @@ class Pipeline:
 
     # ------------------------------------------------------------------ stats thread
     def _stats_loop(self) -> None:
+        next_check = 0.0
         while not self._stop.wait(STATS_PERIOD_S):
             try:
+                if time.monotonic() >= next_check:
+                    next_check = time.monotonic() + 5
+                    services = {}
+                    if hasattr(self._llm, "available"):
+                        ok, detail = self._llm.available()
+                        services["assistant"] = {"ok": ok, "model": self.cfg.assistant.model, "detail": detail}
+                    if hasattr(self._speaker, "status"):
+                        services["audio"] = self._speaker.status()
+                    self._services = services
                 self._bus.publish("stats", self.stats_payload())
             except Exception:  # noqa: BLE001
                 log.exception("stats publish failed")

@@ -18,6 +18,7 @@ SurfType is MIT-licensed (see LICENSE). It depends on, downloads at runtime, or 
 | tool | licence | use |
 |---|---|---|
 | Ollama | MIT | local LLM runtime (user installs separately) |
+| [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B) | Apache-2.0 | local model, downloaded separately via Ollama, no weights in this repo |
 | LLM weights pulled via Ollama | per-model licence (see model card) | question answering; never committed |
 | BlackHole 2ch (ExistentialAudio) | GPL-3.0 | virtual audio device used to route speech into a WhatsApp call; SurfType only selects it as an output device and does not link to or redistribute it |
 | macOS `say`, `afplay`, ScreenCaptureKit | Apple system software | speech, earcons, window capture |

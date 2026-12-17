@@ -10,6 +10,7 @@ import urllib.request
 from collections.abc import Iterator
 
 from ..core.config import AssistantConfig, SurfTypeConfig
+from .local import local_endpoint, local_opener
 from .text import ThinkFilter
 
 log = logging.getLogger(__name__)
@@ -36,7 +37,8 @@ class OllamaClient:
 
     def __init__(self, cfg: SurfTypeConfig | AssistantConfig) -> None:
         self.cfg: AssistantConfig = cfg.assistant if isinstance(cfg, SurfTypeConfig) else cfg
-        self.base = self.cfg.ollama_url.rstrip("/")
+        self.base = local_endpoint(self.cfg)
+        self._http = local_opener()
         self._history: list[dict[str, str]] = []
         self._lock = threading.Lock()
         self._resp: object | None = None
@@ -46,7 +48,7 @@ class OllamaClient:
     def available(self) -> tuple[bool, str]:
         c = self.cfg
         try:
-            with urllib.request.urlopen(self.base + "/api/tags", timeout=c.connect_timeout_s) as r:
+            with self._http.open(self.base + "/api/tags", timeout=c.connect_timeout_s) as r:
                 data = json.load(r)
         except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
             return False, f"ollama not reachable at {self.base} ({_reason(e)}); start it with: ollama serve"
@@ -107,7 +109,7 @@ class OllamaClient:
         parts: list[str] = []
         completed = False
         try:
-            resp = urllib.request.urlopen(req, timeout=self.cfg.request_timeout_s)
+            resp = self._http.open(req, timeout=self.cfg.request_timeout_s)
             self._resp = resp
             try:
                 for raw in resp:
@@ -178,7 +180,7 @@ class OllamaClient:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=min(self.cfg.request_timeout_s, 20.0)) as r:
+            with self._http.open(req, timeout=min(self.cfg.request_timeout_s, 20.0)) as r:
                 content = (json.load(r).get("message") or {}).get("content", "")
         except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
             log.warning("ollama one-shot failed: %s", e)

@@ -31,6 +31,7 @@ desk_pitch_rad = 0.2
 submit_hold_s = 0.8        # hold both fists to submit
 
 [assistant]
+auto_start_ollama = true   # local child only, never installs or pulls a model
 model = "qwen3:8b"         # any model pulled in Ollama
 max_answer_sentences = 3
 

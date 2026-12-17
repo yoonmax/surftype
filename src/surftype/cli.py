@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import importlib
-import json
 import logging
 import os
 import platform
@@ -18,8 +17,6 @@ import signal
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -108,8 +105,15 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"error: could not start the pipeline: {exc}", file=sys.stderr)
         return 1
     _install_sigterm()
+    from .assistant.local import LocalServer
+
     ui = None
+    server = LocalServer(cfg.assistant)
     try:
+        try:
+            server.start()
+        except ValueError as exc:
+            log.warning("Assistant unavailable: %s", exc)
         if cfg.ui.enabled:
             try:
                 from .ui.server import serve
@@ -148,6 +152,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if ui is not None:
             ui.stop()
         pipeline.stop()
+        server.close()
     return 0
 
 
@@ -381,18 +386,13 @@ def run_doctor(cfg: SurfTypeConfig) -> list[Check]:
     else:
         checks.append(Check(WARN, "screen recording permission", screen_hint() + " (only needed for source = screen)"))
 
-    url = cfg.assistant.ollama_url.rstrip("/")
+    from .assistant import make_llm
+
     try:
-        with urllib.request.urlopen(url + "/api/tags", timeout=1.5) as resp:  # noqa: S310
-            data = json.loads(resp.read().decode("utf-8", "replace"))
-        models = [m.get("name", "") for m in data.get("models", [])]
-        want = cfg.assistant.model
-        if any(m == want or m.split(":")[0] == want.split(":")[0] and ":" not in want for m in models):
-            checks.append(Check(OK, "ollama", f"{url}, model {want} available"))
-        else:
-            checks.append(Check(WARN, "ollama", f"{url} reachable but model '{want}' not pulled (run: ollama pull {want})"))
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        checks.append(Check(WARN, "ollama", f"not reachable at {url} ({getattr(exc, 'reason', exc)}); start it with `ollama serve`"))
+        ok, detail = make_llm(cfg).available()
+        checks.append(Check(OK if ok else WARN, "ollama", detail))
+    except ValueError as exc:
+        checks.append(Check(WARN, "ollama", str(exc)))
 
     if shutil.which("say"):
         out = _run(["say", "-v", "?"]) or ""
