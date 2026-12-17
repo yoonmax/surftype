@@ -54,6 +54,9 @@ Simulator results validate plumbing and catch regressions. **They are not real-w
 | date | test | input | result | status |
 |---|---|---|---|---|
 | 2026-12-17 | MediaPipe model load + inference | this Mac, CPU/XNNPACK | loads; detect_for_video runs | ✅ verified-here |
+| 2026-12-17 | M1 `fe8bc1c` isolated archive | default pytest selection | 105 passed, one hardware test deselected | verified |
+| 2026-12-17 | M1 inference only | cached MediaPipe two-hand photo, 10 warm-ups then 100 frames, CPU | p50 5.31 ms, p95 5.46 ms | verified |
+| 2026-12-17 | M1 ScreenCaptureKit | dedicated changing-color AppKit window, matched by PID and title | 13 unique frames via SCStream | verified, no call involved |
 | 2026-12-17 | Webcam access from agent shell | built-in camera | not authorized (expected: agent shell lacks permission) | ⏳ needs H1 |
 
 Targets (PROJECT_SPEC §14) — status:

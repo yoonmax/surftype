@@ -16,7 +16,8 @@ FrameSource ──Frame──▶ HandTracker ──HandFrame──▶ Recognitio
 ```
 
 * **Contracts** live in `src/surftype/core/`: `types.py` (data), `interfaces.py` (Protocols), `events.py` (bus topics),
-  `config.py` (typed config, `~/.surftype/config.toml`), `serialization.py` (recording format).
+  `layout.py` (shared mathematical QWERTY layout), `config.py` (typed config, `~/.surftype/config.toml`), `serialization.py` (recording format).
+* Hand, control, tracking and calibration enums use Python 3.12 `StrEnum`. Their wire values are unchanged.
 * Stages never import each other's implementations. `app/runtime.py` wires them through factories:
   `camera.make_source(cfg)`, `tracking.make_tracker(cfg)`, `recognition.make_engine(cfg)`,
   `decoding.make_decoder(cfg)`, `assistant.make_llm(cfg)`, `audio.make_speaker(cfg)`, `app.session.SurfSession(...)`.
@@ -34,7 +35,7 @@ FrameSource ──Frame──▶ HandTracker ──HandFrame──▶ Recognitio
 | assistant worker | Ollama streaming request | one in-flight question |
 | speech worker | `say` subprocess queue; interrupt kills current process | FIFO, cleared on interrupt |
 | UI (asyncio) | aiohttp server; WebSocket telemetry ≤ 30 Hz; JPEG preview ≤ `ui.preview_fps` | drops if the client is slow |
-| stats (2 Hz) | unique FPS, processing FPS, latency percentiles, tracking/calibration/audio/LLM status → `stats` topic | |
+| stats (2 Hz) | unique FPS, processing FPS, latency percentiles, tracking/calibration/audio/LLM status → `stats` topic (includes `engine_debug` for the optional keyboard overlay and `tap_latency_ms` percentiles) | |
 
 Latency definitions (reported in `stats` and TESTING.md):
 `capture→landmarks` = `HandFrame.t_processed − Frame.t_capture`; `tap latency` = `TapEvent.t_detected − TapEvent.t`;
@@ -79,28 +80,28 @@ The baseline is fully rule-based and interpretable. The learned detector (Milest
 
 * `palm_width_w` = ‖world[5] − world[17]‖ (index MCP to pinky MCP, metres). All 3D distances are divided by it.
 * Palm plane (world): points wrist 0, index MCP 5, pinky MCP 17. Normal `n = (w5 − w0) × (w17 − w0)`, flipped for
-  the left hand so that `n` always points **dorsally** (toward the back of the hand / away from the table).
+  the right hand in the camera's right-handed coordinate system and checked against the resting pose so that `n` always points **dorsally** (toward the back of the hand / away from the table).
 * Image palm frame (2D, pixels = normalized × frame_size): anchor `A` = mean of image[5, 9, 13, 17];
   forward axis `ŷ` = unit(image[9] − image[0]) (wrist → middle MCP, i.e. "away from the user");
-  lateral axis `x̂` = ŷ rotated −90° so that +x points to the user's right. Scale `pw_img` = ‖image[5] − image[17]‖ in pixels.
+  lateral axis `x̂` = (−ŷ_y, ŷ_x) so that +x points to the user's right. Scale `pw_img` = ‖image[5] − image[17]‖ in pixels.
 
 ### 5.2 Calibration (no markers)
 
 `start_calibration()` → COLLECTING. Both hands (or one) must be visible, tracked, not fists, and still
-(all fingertip image speeds < 0.15 `pw_img`/s) for `calibration_still_s`. Then, per hand, store:
+(all smoothed palm-relative fingertip speeds < 0.15 `pw_img`/s) for `calibration_still_s`. Then, per hand, store:
 
 * `A0`, `ŷ0`, `x̂0`, `pw_img0`, `palm_width_w0`.
 * Rest vector of each finger: `r_f = tip_f − A0`, expressed in the palm frame (x̂0, ŷ0) and divided by `pw_img0`.
 * **Key pitch** in palm-frame units: `pitch = mean lateral spacing of adjacent fingertips (index…pinky) at rest`
-  (≈ 1 key). Sanity-clamp to [0.2, 0.45] palm widths, otherwise fall back to 0.3.
-* **Foreshortening** `fy`: the ratio between the world palm length/width ratio (‖w9 − w0‖/‖w5 − w17‖) and the image
-  ratio. It corrects the forward axis when the camera views the desk obliquely (a facing laptop webcam). Clamp to [1, 4].
+  (≈ 1 key). Sanity-clamp to [0.18, 0.45] palm widths, otherwise fall back to 0.3.
+* **Foreshortening** `fy`: the ratio of projected lateral to forward scale after compensating for the assumed
+  resting palm pitch (`desk_pitch_rad`, 0.2 radians). It corrects the forward axis when the camera views the desk obliquely (a facing laptop webcam). Clamp to [1, 4].
 * The home key of each finger: left pinky `a`, ring `s`, middle `d`, index `f`; right index `j`, middle `k`, ring `l`,
   pinky `;`; both thumbs `space`.
 
 Auto-calibration: if `recognition.auto_recalibrate` is set and the engine is UNCALIBRATED, it calibrates on the first
 qualifying stillness. Re-anchoring while CALIBRATED: whenever a hand rests still on the home row for ≥ 1.5 s and all
-its fingertips are within 0.5 key of their rest positions, `A0`/axes are refreshed. This compensates for drift.
+its fingertips are within 0.5 key of their rest positions, the drift anchor is refreshed. This compensates for drift.
 
 ### 5.3 Drift and head motion
 
@@ -114,27 +115,29 @@ its fingertips are within 0.5 key of their rest positions, `A0`/axes are refresh
 
 Per finger (index…pinky, and thumb as `space`), three channels are computed each frame:
 
-1. `h3` **height**: (world[tip] − world[0]) · n / palm_width_w. Tip height above the palm plane. It decreases
+1. `h3` **height**: (world[tip] − world[base]) · n_ref / palm_width_w. Tip height relative to its base
+   joint along the smoothed estimated desk normal. It decreases
    when the finger presses down. Roughly viewpoint-invariant.
 2. `flex` **flexion**: the sum of the angles at MCP, PIP and DIP, from world landmarks (radians). It increases on
    a press.
 3. `d2` **2D dip**: the tip's forward coordinate in the image palm frame minus its rest value, divided by pw_img
    (projected motion; inKey's `relY`).
 
-**Press depth** `p(t)` = Σ_c w_c · (baseline_c − c(t)) / σ_c, with the signs set so that pressing is positive, where
-`baseline_c` is the slow EMA of the channel while idle, `σ_c` is a robust running noise estimate (median absolute
-deviation of the first difference, floor-clamped), and the weights `w_c` are configurable (defaults h3 1.0, flex 0.7,
-d2 0.5). Velocity `v` = smoothed dp/dt.
+**Press depth** is a smoothed weighted mean of signed changes from idle baselines, in palm widths.
+Default h3/flex/dip weights are 1/0/0.8. Flexion stays available as a feature but reach contaminates it.
+The 2D channel changes sign with camera angle. Quiet-frame absolute deviations set noise floors for peak
+prominence and velocity. Defaults are 0.09 palm widths and 0.7 widths/s, scaled by `thumb_threshold_scale`
+for thumbs. The detector measures prominence over a trailing 250 ms window.
 
 State machine per finger (adapted from inKey's TapDetector and 0Keys' press state machine, re-implemented):
 
 ```
-IDLE ──v > v_on──▶ PRESSING (record aim point = tip position 1 frame before onset, t_onset)
+IDLE ──v > v_on──▶ PRESSING (record aim point = tip position 3 frames before onset, t_onset)
 PRESSING: track peak depth P and t_peak
   ├─ depth falls ≥ tap_rebound_fraction·P after the peak, and P ≥ depth_on  ─▶ CANDIDATE(t = t_peak)
   ├─ elapsed > tap_max_duration_s                                              ─▶ IDLE (slow motion / rest; reject)
   └─ hand untracked                                                            ─▶ IDLE
-CANDIDATE is held in a per-hand coupling buffer for ~60 ms, then resolved:
+CANDIDATE is held in a per-hand coupling buffer for 70 ms (200 ms for thumb isolation), then resolved:
   sympathetic suppression: within ±60 ms on the same hand, keep the strongest tap;
   drop others whose P < sympathetic_ratio · P_max (neighbouring fingers co-move).
   The refractory period `tap_refractory_s` applies per finger.
@@ -146,7 +149,7 @@ duration and hand speed, for the learned model and for debugging.
 
 ### 5.5 Key mapping (TouchInsight-style probabilistic)
 
-* Layout (`recognition/layout.py`): QWERTY key centres in key-pitch units. The `a` key is at (0, 0); `+x` points
+* Layout (`core/layout.py`): QWERTY key centres in key-pitch units. The `a` key is at (0, 0); `+x` points
   right, `+y` points away from the user. Home row y=0: `a s d f g h j k l ; '` at x = 0…10. Top row y=1:
   `q w e r t y u i o p [ ]` at x = −0.25…10.75. Bottom row y=−1: `z x c v b n m , . /` at x = 0.5…9.5.
   Number row y=2: `1…0 - =` at x = −0.75…10.25. Enter is at (11.5, 0). Space is a thumb-only virtual key.
@@ -156,7 +159,7 @@ duration and hand speed, for the learned model and for debugging.
   current palm frame, and `M` converts pixels to key pitches (lateral: `1/(pitch·pw_img)`; forward:
   `fy/(pitch·pw_img)`).
 * Likelihood for key k typed by finger f: `log N(o; μ_k − home_f, Σ_k)`. The default `Σ = key_sigma²·I`; a fitted
-  personal model may replace μ and Σ per (hand, finger, key). Keys not assigned to the finger receive
+  personal model may replace μ and Σ per (hand, finger, key). Other same-hand keys not assigned to the finger receive
   `other_finger_logprob` on top of their spatial likelihood (this models finger-identification error). Results are
   normalised with logsumexp. The top candidates (log p > −12) are returned as `KeyCandidates`.
 * A thumb tap gives `space` with log p ≈ 0.
@@ -182,13 +185,14 @@ duration and hand speed, for the learned model and for debugging.
 * Word decoding: taps between spaces form one word. Beam search over the trie, scored as
   `Σ log p(char | tap) + lm_weight·log P(word) + literal_bonus·[word == raw]`. Edit operations: skip a tap (false
   tap, `insertion_penalty`) and insert a letter with no tap (missed tap, `deletion_penalty`, at most 1 per word).
-  Characters absent from a tap's candidate list get a floor of −12.
+  Only candidate letters advance the trie. A word must match at least one observed letter.
 * OOV: if the best dictionary word scores below the raw literal string (`Σ best log p` plus an OOV penalty) and
   `allow_oov_literal` is set, the literal string is kept. Text is never invented without typing evidence: every
   output letter is backed by a tap, apart from at most one penalised insertion per word.
 * `TextState.raw` is the per-tap argmax string. `corrected` holds the committed decoded words plus the current
   best partial. When the margin between the top two hypotheses is below `ambiguity_margin`, the word is marked
-  `ambiguous`, and the alternatives are exposed for confirmation (UI, CONFIRM/REJECT controls).
+  `ambiguous`, and `TextState.alternatives` tracks the first unresolved word, even after further typing. CONFIRM selects
+  the first option and REJECT selects the second. Submission waits for all ambiguities to be resolved and a new submit.
 * Punctuation: `, . / ; '` taps whose best candidate has probability > 0.6 at the end of a word are emitted
   literally after the word.
 * An optional LLM sentence repair at submit (`assistant.correct_question_with_llm`) produces a third, separately
@@ -197,7 +201,7 @@ duration and hand speed, for the learned model and for debugging.
 ## 7. Session, assistant and audio (`app/session.py`, `assistant/`, `audio/`)
 
 * `SurfSession` owns the decoder, the conversation history, the submit flow and the speech triggers. Partial text
-  is never sent to the LLM. Submit = `decoder.finalize()` → publish `question` → stream the answer from the LLM →
+  is never sent to the LLM. Submit = `decoder.finalize()` → check for unresolved ambiguity → publish `question` → stream the answer from the LLM →
   speak it sentence by sentence as the chunks arrive (lower perceived latency).
 * `assistant/ollama.py`: an HTTP client for the Ollama REST API (`/api/chat`, streaming) using the standard
   library or aiohttp. No API keys. The system prompt asks for short spoken answers. History is kept to

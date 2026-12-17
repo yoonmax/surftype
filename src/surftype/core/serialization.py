@@ -26,7 +26,7 @@ from typing import Any
 
 import numpy as np
 
-from .types import HandFrame, Handedness, HandObservation
+from .types import Handedness, HandFrame, HandObservation
 
 FORMAT_VERSION = 1
 

@@ -124,6 +124,11 @@ class SurfSession:
                 self.bus.publish("log", {"level": "info", "msg": "submit ignored: an answer is in progress"})
                 return
             state = self.decoder.finalize()
+            if state.ambiguous:
+                self.earcons.play("ignored")
+                self.bus.publish("text", state)
+                self.bus.publish("log", {"level": "warning", "msg": "Review the uncertain word, then submit again."})
+                return
             raw = state.raw.strip()
             corrected = state.corrected.strip()
             question = corrected or raw

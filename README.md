@@ -6,9 +6,23 @@ SurfType is a camera-based invisible keyboard and wearable AI assistant. Wearing
 a completely blank desk; SurfType tracks your hands, reconstructs the text, answers with a local LLM, and speaks the
 answer through the glasses.
 
-> **Status: early development (Milestone 0–2).** Architecture and contracts are in place; capture, hand tracking and the
-> rule-based recognition engine are being implemented. Nothing here is a finished product yet — see
-> [ROADMAP.md](ROADMAP.md) and [HANDOFF.md](HANDOFF.md) for exact status.
+> **Prototype.** Capture, hand tracking, a rule-based keyboard and local decoding run together.
+> Blank-desk accuracy, Meta Adventurer POV calling and audio delivery on the glasses remain unverified.
+> See [verification results](TESTING.md), [roadmap](ROADMAP.md) and [handoff](HANDOFF.md).
+
+## Run on macOS
+
+Install uv, then run `uv sync --locked` and `uv run surftype doctor`. The first tracker launch fetches the free
+MediaPipe hand model. The English lexicon comes from the installed wordfreq package. Personal data stays under
+`~/.surftype/`. Copy [config.example.toml](config.example.toml) to that directory as `config.toml` to customize it.
+
+- `uv run surftype preview` checks your webcam and hand labels. Grant Camera access only for your own session.
+- `uv run surftype` runs the control UI. Rest your hands in home-row posture on a blank desk until calibrated.
+  Tap with a thumb for space. Compare raw and corrected text, review uncertain words and press Enter to submit.
+  Two closed fists held together also submit. Ctrl-C exits capture and the local server.
+- `uv run surftype --file PATH --view egocentric` replays your own imported POV video.
+- Answers require a local Ollama server with the configured model (default `qwen3:8b`). Speech uses macOS
+  `say`. See [hardware tests](TESTING.md) for optional BlackHole call routing.
 
 Documentation: [PROJECT_SPEC.md](PROJECT_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [RESEARCH.md](RESEARCH.md) ·
 [TESTING.md](TESTING.md) · [AGENTS.md](AGENTS.md)

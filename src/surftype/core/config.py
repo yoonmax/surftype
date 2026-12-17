@@ -63,8 +63,8 @@ class RecognitionConfig:
     auto_recalibrate: bool = True
     drift_time_constant_s: float = 4.0
     # Rule-based tap detector (units: palm widths, seconds). See ARCHITECTURE.md.
-    tap_min_depth: float = 0.035
-    tap_min_velocity: float = 0.35
+    tap_min_depth: float = 0.09
+    tap_min_velocity: float = 0.7
     tap_max_duration_s: float = 0.35
     tap_refractory_s: float = 0.12
     tap_rebound_fraction: float = 0.4
@@ -77,10 +77,12 @@ class RecognitionConfig:
     calibration_still_speed: float = 0.15  # max fingertip speed (palm widths / s) counted as "still"
     reanchor_still_s: float = 1.5
     baseline_tau_s: float = 0.4  # idle-baseline time constant of the press-depth channels
-    depth_weights: tuple[float, float, float] = (1.0, 0.7, 0.5)  # h3, flexion, 2D dip
+    depth_weights: tuple[float, float, float] = (1.0, 0.0, 0.8)  # h3, flexion, 2D dip (flexion off: reach-contaminated in sim)
     flex_scale: float = 0.8  # radians of flexion -> palm-width-equivalent units
     coupling_hold_s: float = 0.07  # candidate hold for sympathetic suppression
     multi_finger_reject: int = 3  # this many fingers of one hand "tapping" together is not typing
+    thumb_threshold_scale: float = 0.5  # the thumb's press signal is weaker: scale its min depth / velocity
+    desk_pitch_rad: float = 0.2  # assumed palm pitch (fingers down) while typing, used for the forward foreshortening
     rare_key_logprob: float = -3.0  # prior for digits / symbols versus letters
 
 

@@ -122,6 +122,7 @@ class Pipeline:
         self._rec_lock = threading.Lock()
 
         self._latency_ms: deque[float] = deque(maxlen=300)
+        self._tap_ms: deque[float] = deque(maxlen=300)
         self._proc_ms: deque[float] = deque(maxlen=300)
         self._proc_times: deque[float] = deque()
         self._frames_processed = 0
@@ -293,6 +294,7 @@ class Pipeline:
                 outputs = self._engine.process(hf)
             for out in outputs:
                 if isinstance(out, KeyCandidates):
+                    self._tap_ms.append((out.tap.t_detected - out.tap.t) * 1000)
                     self._bus.publish("tap", out.tap)
                     self._bus.publish("keys", out)
                     with self._session_lock:
@@ -333,7 +335,15 @@ class Pipeline:
         self._recognition_active = True
 
     def stop_recognition(self) -> None:
-        self._recognition_active = False
+        with self._engine_lock:
+            self._recognition_active = False
+            self._reset_engine()
+
+    def _reset_engine(self) -> None:
+        with self._engine_lock:
+            if self._engine is not None:
+                self._engine.reset()
+            self._calibration = CalibrationState.UNCALIBRATED
 
     def calibrate(self) -> None:
         """Start calibration. Calibration progresses on live frames, so it also (re)activates recognition."""
@@ -373,7 +383,10 @@ class Pipeline:
             old.close()
         if self._tracker is not None and hasattr(self._tracker, "reset"):
             self._tracker.reset()
+        self._reset_engine()
         self._latest_frame = None
+        with self._preview_lock:
+            self._preview = None
         if self._started and (self._proc_thread is None or not self._proc_thread.is_alive()):
             self._spawn_processing()
 
@@ -462,11 +475,15 @@ class Pipeline:
     def stats_payload(self) -> dict[str, Any]:
         src = self._source
         sstats = src.stats() if src is not None else None
+        with self._engine_lock:
+            debug = self._engine.debug_state() if self._engine and self._recognition_active else {}
         return {
             "t": time.monotonic(),
             "unique_fps": round(sstats.unique_fps, 2) if sstats else 0.0,
             "processing_fps": round(self.processing_fps(), 2),
             "latency_ms": _percentiles(list(self._latency_ms)),  # capture -> landmarks
+            "engine_debug": debug,
+            "tap_latency_ms": _percentiles(list(self._tap_ms)),
             "processing_ms": _percentiles(list(self._proc_ms)),
             "frames_processed": self._frames_processed,
             "errors": self._errors,

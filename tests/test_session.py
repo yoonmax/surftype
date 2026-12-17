@@ -300,3 +300,25 @@ def test_history_not_persisted_by_default(tmp_path):
     wait_done(events)
     time.sleep(0.05)
     assert not (tmp_path / "history").exists()
+def test_unresolved_word_survives_more_typing_and_blocks_submit():
+    from surftype.decoding import Lexicon, make_decoder
+
+    cfg = SurfTypeConfig()
+    cfg.decoder.literal_bonus = 0
+    decoder = make_decoder(cfg, Lexicon.from_words(["cat", "bat", "dog"]))
+    session, _, llm, _, _, events = build(decoder=decoder)
+    first = kc("c")
+    first.candidates = [("c", -.69), ("b", -.7)]
+    session.handle_keys(first)
+    type_text(session, "at dog")
+    ctl(session, ControlAction.SUBMIT)
+    state = session.text_state()
+    assert state.ambiguous and state.raw == "cat dog"
+    assert [h.text for h in state.alternatives[:2]] == ["cat", "bat"]
+    assert not llm.asked and "question" not in topics(events)
+    ctl(session, ControlAction.REJECT)
+    assert session.text_state().corrected == "bat dog" and not llm.asked
+    ctl(session, ControlAction.SUBMIT)
+    wait_done(events)
+    assert llm.asked == ["bat dog"] and session.history()[0]["raw"] == "cat dog"
+    session.close()

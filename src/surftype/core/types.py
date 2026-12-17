@@ -18,7 +18,7 @@ Coordinate conventions
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum, IntEnum
+from enum import IntEnum, StrEnum
 from typing import Any
 
 import numpy as np
@@ -74,7 +74,7 @@ FINGER_JOINTS: dict[Finger, tuple[int, int, int, int]] = {
 FINGERTIPS: dict[Finger, int] = {f: j[3] for f, j in FINGER_JOINTS.items()}
 
 
-class Handedness(str, Enum):
+class Handedness(StrEnum):
     """Anatomical hand (the user's left or right hand), not image side.
 
     The tracker is responsible for resolving MediaPipe's mirrored-image
@@ -189,7 +189,7 @@ BACKSPACE = "backspace"
 ENTER = "enter"
 
 
-class ControlAction(str, Enum):
+class ControlAction(StrEnum):
     SUBMIT = "submit"
     BACKSPACE = "backspace"
     DELETE_WORD = "delete_word"
@@ -210,14 +210,14 @@ class ControlEvent:
     source: str  # "gesture:both_fists", "ui", "hotkey", ...
 
 
-class TrackingState(str, Enum):
+class TrackingState(StrEnum):
     NO_HANDS = "no_hands"
     ONE_HAND = "one_hand"
     TRACKING = "tracking"  # both hands, good confidence
     DEGRADED = "degraded"  # hands present but low confidence / jittery
 
 
-class CalibrationState(str, Enum):
+class CalibrationState(StrEnum):
     UNCALIBRATED = "uncalibrated"
     COLLECTING = "collecting"  # waiting for hands to rest still on home row
     CALIBRATED = "calibrated"
@@ -241,6 +241,6 @@ class TextState:
     raw: str  # per-tap argmax characters, no correction
     corrected: str  # decoder output (committed words + current best partial)
     pending_word_taps: int  # taps in the word currently being typed
-    alternatives: list[WordHypothesis] = field(default_factory=list)  # for last word
-    ambiguous: bool = False  # last committed word needs user confirmation
+    alternatives: list[WordHypothesis] = field(default_factory=list)  # for first unresolved word or current word
+    ambiguous: bool = False  # a word needs user confirmation
     confidence: float = 1.0  # decoder confidence in last committed word, [0, 1]

@@ -15,6 +15,13 @@ view = "facing"            # facing (laptop webcam) | egocentric (glasses / over
 
 [recognition]
 detector = "rule"
+calibration_still_s = 1.0
+tap_min_depth = 0.09
+tap_min_velocity = 0.7
+depth_weights = [1.0, 0.0, 0.8]
+thumb_threshold_scale = 0.5
+desk_pitch_rad = 0.2
+# personal_key_model_path = "~/.surftype/models/personal.json"
 
 [gestures]
 submit_hold_s = 0.8        # hold both fists to submit

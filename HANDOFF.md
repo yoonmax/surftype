@@ -1,48 +1,45 @@
-# HANDOFF — current state (keep this current)
+# SurfType handoff
 
-_Last updated: 2026-12-17 (during M1/M2 implementation)._
+Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJECT_SPEC.md),
+[architecture](ARCHITECTURE.md), [roadmap](ROADMAP.md) and [testing](TESTING.md) before changing the pipeline.
 
-## Current milestone
-M1 (camera + tracking) and M2 (rule-based invisible keyboard) are being implemented in parallel, along with the
-session, assistant, audio and UI skeleton. M0 is complete and pushed (`main` @ initial commit).
+## Recovery and current state
 
-## Completed
-- M0: environment inspection, research (RESEARCH.md), architecture (ARCHITECTURE.md), contracts in
-  `src/surftype/core/`, spec and docs, public repo https://github.com/yoonmax/surftype with topics.
-
-## In progress (uncommitted work packages)
-| WP | scope | files |
-|---|---|---|
-| WP1 | camera sources, MediaPipe tracker, runtime Pipeline, recorder, CLI | camera/, tracking/, app/runtime.py, training/recorder.py, cli.py |
-| WP2 | simulator, calibration, tap detector, key mapper, gestures, decoder, eval | sim/, recognition/, controls/, decoding/, eval/, scripts/sim_benchmark.py |
-| WP3 | session, Ollama client, `say` speaker, web UI | app/session.py, assistant/, audio/, ui/ |
+- M0 foundation and M1 `fe8bc1c` were already pushed. Verified the GitHub tip and isolated M1 archive
+  (105 tests passed, one hardware test excluded). No separate branches, stashes or linked worktrees were found.
+- Recovered the untracked recognition, gesture, decoding, simulator and evaluation modules plus configuration in
+  the main checkout. The existing runtime factories now load them. The overlay receives engine state, stale
+  observations cannot complete calibration, and an ambiguous word blocks submission until reviewed.
+- M2 integration checkpoint verified with 116 tests passing, one hardware test deselected and Ruff clean. This
+  includes actual MediaPipe on a photo in file replay and a separate synthetic landmark sequence through the
+  tracker filters and session. Neither establishes real typing accuracy. Noise, drift and missed taps need work.
+- M1 inference on the cached two-hand image measured 5.31 ms p50 and 5.46 ms p95. A dedicated AppKit test
+  window delivered 13 changing frames via ScreenCaptureKit. No user camera, chat window or glasses were captured.
 
 ## Next actions
-1. Integrate WP1–WP3 (factories wired in `app/runtime.py`), run the full test suite, commit M1/M2.
-2. Ask the user to run hardware checks H1/H2 (TESTING.md) and record a labelled session.
-3. Install Ollama + pull `qwen3.5:4b` (user approval), verify the answer loop; BlackHole for glasses audio (H4).
 
-## Known blockers (need the user)
-- Camera / Screen Recording permission for the user's terminal app (agent shell cannot grant or use it).
-- Confirm Meta Adventurer supports WhatsApp POV video calls; second WhatsApp account on the Mac.
-- Ollama and BlackHole installs (BlackHole requires admin password).
-- Meta Wearables DAT does not list Adventurer; iPhone app path also needs full Xcode installed.
+1. Improve drift and noisy tap discrimination using only the tuning set, then add the held-out benchmark and
+   `surftype eval` command. Preserve separate synthetic and recording results.
+2. Validate explicit capture activation and stopping, safe selection of a call window and reconnects for M3.
+3. Use the existing Gaussian fitter with aligned physical and prompt labels for M4. Compare on separate sessions.
+4. Keep the answer path local, test speech routing and exercise the assistant with a local model when available.
 
-## Setup / launch / test
-```bash
-cd ~/Developer/surftype
-uv sync                    # Python 3.12 venv
-uv run surftype doctor     # environment checklist
-uv run surftype            # app + local UI at http://127.0.0.1:8765
-uv run pytest -q
+## Verification still needed
+
+- H1/H2 require deliberate webcam permission and the owner's blank-desk typing. Start a recording **before**
+  resting at home row to include calibration. No personal recording is present here.
+- H3 requires confirming Adventurer supports POV calling, an active call to a second account on the Mac and
+  selection of the call video. A single-window transport test cannot confirm Adventurer compatibility.
+- H4 requires local Ollama with a pulled model and optionally BlackHole 2ch (admin install) for the call.
+  Neither was available at recovery. `say` lists 184 voices. The configured default is `qwen3:8b`.
+- Native iPhone/DAT feasibility remains open. See [research](RESEARCH.md) before drawing device conclusions.
+
+## Resume
+
+```sh
+uv sync --locked
+uv run surftype doctor
+uv run pytest -ra
+uv run ruff check src tests scripts
+uv run surftype
 ```
-
-## Hardware verification status
-Nothing verified on the glasses yet. MediaPipe inference verified on this Mac (CPU). Webcam not accessible from the
-agent shell.
-
-## Important decisions
-See ARCHITECTURE.md §10 (D1–D8).
-
-## Decisions awaiting the user
-- None blocking code. Hardware steps above are required for M3/M5 verification.
