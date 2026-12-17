@@ -1,0 +1,67 @@
+# Testing & Evaluation
+
+## 1. Automated tests
+
+```bash
+uv run pytest -q                 # unit + integration (no hardware)
+uv run pytest -q -m hardware     # needs camera / screen permission / audio / Ollama (run from your own terminal)
+uv run ruff check src tests
+```
+
+Test areas: camera sources (fakes and synthesized videos), tracker (MediaPipe on images), runtime wiring,
+simulator geometry, calibration, tap detector, key mapper, gestures, decoder, metrics, session flow, Ollama client
+(fake server), speaker (mocked subprocess), UI server (HTTP + WebSocket).
+
+## 2. Benchmarks
+
+| command | measures |
+|---|---|
+| `uv run python scripts/sim_benchmark.py` | **synthetic** tap P/R/F1, CER raw/corrected, WER, WPM on held-out sentences, two views, two noise levels, two speeds |
+| `uv run surftype bench-tracking --file VIDEO` | tracker ms/frame p50/p95, unique frames, hand-detection ratio |
+| `uv run surftype eval RECORDING_DIR` | real-recording tap P/R, CER/WER (needs labelled recording) |
+
+Simulator results validate plumbing and catch regressions. **They are not real-world accuracy.**
+
+## 3. Hardware verification procedures (need the user)
+
+### H1 — Webcam live tracking (M1)
+1. In your own Terminal: `cd ~/Developer/surftype && uv run surftype preview`
+2. macOS asks for Camera permission for your terminal app → Allow (System Settings › Privacy & Security › Camera).
+3. Hold both hands over the desk in typing posture. Expect landmarks on both hands and an FPS readout.
+4. Report: FPS shown, whether left/right labels are correct, any lag.
+
+### H2 — Blank-surface typing with webcam (M2)
+1. `uv run surftype` → browser opens the control UI. Click **Start**, rest both hands on the desk in home-row posture
+   until calibration shows "calibrated".
+2. Type the prompt words shown on the Training tab slowly on the bare desk; thumbs for space.
+3. Hold both fists ~1 s to submit (or press Enter in the UI).
+4. Report raw vs corrected text. Use **Record** on the Training tab to save a labelled session for offline evaluation.
+
+### H3 — Glasses video via WhatsApp (M3)
+1. Install WhatsApp on the Mac with a second account (or use WhatsApp Desktop linked to another number).
+2. From the glasses/phone, start a WhatsApp video call to that account; switch the call to the glasses camera.
+3. Grant Screen Recording to your terminal app. Run `uv run surftype sources` to confirm the WhatsApp window is listed.
+4. `uv run surftype --source screen --view egocentric`; the UI shows unique FPS and latency — report them.
+
+### H4 — Speech to glasses (M5)
+1. Install BlackHole 2ch (free, needs admin password): `brew install blackhole-2ch` or the .pkg from existential.audio.
+2. In the WhatsApp call on the Mac, set Microphone → "BlackHole 2ch".
+3. Set `[audio] output_device = "BlackHole 2ch"` in `~/.surftype/config.toml`; run `uv run surftype doctor`.
+4. Submit a question; confirm you hear the answer in the glasses' speakers.
+
+## 4. Results log
+
+| date | test | input | result | status |
+|---|---|---|---|---|
+| 2026-12-17 | MediaPipe model load + inference | this Mac, CPU/XNNPACK | loads; detect_for_video runs | ✅ verified-here |
+| 2026-12-17 | Webcam access from agent shell | built-in camera | not authorized (expected: agent shell lacks permission) | ⏳ needs H1 |
+
+Targets (PROJECT_SPEC §14) — status:
+
+| target | status |
+|---|---|
+| Reliable single-letter recognition (real) | not yet tested |
+| Simple unseen sentences (real) | not yet tested |
+| ≥ 90 % corrected char accuracy, controlled personalised | not yet tested |
+| Responsive recognition | not yet tested on live input |
+| Spoken answer through glasses | not yet tested |

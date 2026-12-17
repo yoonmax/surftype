@@ -7,7 +7,7 @@ Topics (payload type):
   keys             KeyCandidates
   control          ControlEvent
   text             TextState
-  question         str                         (submitted question)
+  question         dict  {'question', 'raw', 'corrected', 'repaired'}  (submitted)
   answer.chunk     str
   answer.done      str                         (full answer)
   speech           dict  {'state': 'start'|'end'|'stopped', 'text': str}

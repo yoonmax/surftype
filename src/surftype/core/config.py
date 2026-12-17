@@ -73,6 +73,15 @@ class RecognitionConfig:
     key_sigma: float = 0.45  # default per-key Gaussian std (key pitch units)
     other_finger_logprob: float = -4.0  # prior penalty for a key not assigned to the finger
     personal_key_model_path: str = ""
+    # --- detector internals added by the recognition work package (see recognition/tap_detector.py)
+    calibration_still_speed: float = 0.15  # max fingertip speed (palm widths / s) counted as "still"
+    reanchor_still_s: float = 1.5
+    baseline_tau_s: float = 0.4  # idle-baseline time constant of the press-depth channels
+    depth_weights: tuple[float, float, float] = (1.0, 0.7, 0.5)  # h3, flexion, 2D dip
+    flex_scale: float = 0.8  # radians of flexion -> palm-width-equivalent units
+    coupling_hold_s: float = 0.07  # candidate hold for sympathetic suppression
+    multi_finger_reject: int = 3  # this many fingers of one hand "tapping" together is not typing
+    rare_key_logprob: float = -3.0  # prior for digits / symbols versus letters
 
 
 @dataclass
@@ -82,7 +91,8 @@ class GestureConfig:
     backspace_hold_s: float = 0.4  # right fist only
     backspace_repeat_s: float = 0.35
     clear_hold_s: float = 1.5  # left fist only
-    fist_curl_threshold: float = 0.55  # mean fingertip-to-wrist / palm-length ratio below which a hand is a fist
+    fist_curl_threshold: float = 0.95  # mean fingertip-to-wrist / palm-length ratio below which a hand is a fist (sim: fist 0.75, typing 1.6)
+    reopen_guard_s: float = 0.3  # no taps this long after a fist opens
 
 
 @dataclass
@@ -96,6 +106,8 @@ class DecoderConfig:
     deletion_penalty: float = -4.0  # inserting a letter with no tap (missed tap)
     ambiguity_margin: float = 1.0  # log-score margin below which a word is "ambiguous"
     allow_oov_literal: bool = True
+    oov_penalty: float = -8.0  # score offset of the literal (out-of-vocabulary) hypothesis
+    max_alternatives: int = 4
 
 
 @dataclass

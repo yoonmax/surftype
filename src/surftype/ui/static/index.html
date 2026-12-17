@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SurfType</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="dot" id="conn-dot"></span>SurfType <span class="muted" id="conn-text">connecting</span></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" class="tab active" data-tab="compose" aria-selected="true">Compose</button>
+    <button role="tab" class="tab" data-tab="training" aria-selected="false">Training</button>
+  </nav>
+</header>
+
+<section class="strip" aria-label="Pipeline status">
+  <div class="cell"><span class="k">Source</span><span class="v" id="st-source">-</span></div>
+  <div class="cell"><span class="k">Unique FPS</span><span class="v num" id="st-ufps">-</span></div>
+  <div class="cell"><span class="k">Process FPS</span><span class="v num" id="st-pfps">-</span></div>
+  <div class="cell"><span class="k">Latency p50 / p95</span><span class="v num" id="st-lat">-</span></div>
+  <div class="cell"><span class="k">Tracking</span><span class="v" id="st-track">-</span></div>
+  <div class="cell"><span class="k">Calibration</span><span class="v" id="st-cal">-</span></div>
+  <div class="cell"><span class="k">Audio</span><span class="v" id="st-audio">-</span></div>
+  <div class="cell"><span class="k">Assistant</span><span class="v" id="st-llm">-</span></div>
+</section>
+
+<main class="grid" id="view-compose">
+  <section class="col left">
+    <div class="stage" id="stage">
+      <img id="preview" alt="Camera preview" hidden>
+      <canvas id="overlay"></canvas>
+      <div class="stage-empty" id="stage-empty">No video yet. Press Start.</div>
+    </div>
+    <div class="row toolbar">
+      <button id="b-start" class="primary" title="Space">Start</button>
+      <button id="b-stop" title="Space">Stop</button>
+      <button id="b-cal" title="C">Calibrate</button>
+      <label class="check"><input type="checkbox" id="t-kb"> Keyboard overlay</label>
+      <label class="check"><input type="checkbox" id="t-hands" checked> Hands</label>
+    </div>
+    <div class="row toolbar">
+      <button id="b-submit" class="primary" title="Enter">Submit</button>
+      <button id="b-back" title="Backspace">Backspace</button>
+      <button id="b-delword" title="Ctrl+Backspace">Delete word</button>
+      <button id="b-clear" title="Shift+Backspace">Clear</button>
+      <button id="b-repeat" title="R">Repeat</button>
+      <button id="b-stopsp" title="Esc">Stop speech</button>
+    </div>
+  </section>
+
+  <section class="col right">
+    <div class="panel">
+      <h2>Raw taps <span class="hint">what the keys were read as, no correction</span></h2>
+      <div class="text mono" id="txt-raw"><span class="placeholder">nothing typed</span></div>
+    </div>
+    <div class="panel">
+      <h2>Corrected <span class="hint">decoder output, sent to the assistant on submit</span></h2>
+      <div class="text" id="txt-cor"><span class="placeholder">nothing typed</span></div>
+      <div class="alts" id="alts" hidden>
+        <div class="alts-head"><span id="alts-title">Ambiguous word</span>
+          <span class="spacer"></span>
+          <button id="b-confirm" class="small" title="Y">Confirm top</button>
+          <button id="b-reject" class="small" title="N">Next</button>
+        </div>
+        <ol id="alts-list"></ol>
+      </div>
+    </div>
+    <div class="panel grow">
+      <h2>Assistant <span class="hint" id="ans-state">idle</span></h2>
+      <div class="answers" id="answers"><div class="placeholder">No questions yet.</div></div>
+    </div>
+  </section>
+</main>
+
+<main class="grid hidden" id="view-training">
+  <section class="col left">
+    <div class="panel">
+      <h2>Prompt <span class="hint">type this sentence on the surface</span></h2>
+      <div class="prompt" id="tr-prompt"></div>
+      <div class="row">
+        <button id="tr-next">Next prompt</button>
+        <label class="check"><input type="checkbox" id="tr-video"> Save video</label>
+        <span class="spacer"></span>
+        <button id="tr-start" class="primary">Start recording</button>
+        <button id="tr-stop">Stop recording</button>
+      </div>
+      <div class="muted" id="tr-status">Not recording.</div>
+    </div>
+    <div class="panel">
+      <h2>Physical keyboard <span class="hint">type the same text here; each keydown is sent as a time-aligned label</span></h2>
+      <textarea id="tr-input" rows="4" spellcheck="false" autocomplete="off" placeholder="Click here, then type on a physical keyboard while tapping on the surface"></textarea>
+      <div class="muted num" id="tr-meta">0 keys labelled. Clock offset: unsynced.</div>
+    </div>
+  </section>
+  <section class="col right">
+    <div class="panel">
+      <h2>Live preview</h2>
+      <div class="stage small" id="stage2"><img id="preview2" alt="" hidden><canvas id="overlay2"></canvas></div>
+    </div>
+  </section>
+</main>
+
+<footer class="log" id="log" aria-live="polite"></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

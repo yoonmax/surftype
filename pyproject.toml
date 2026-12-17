@@ -36,7 +36,7 @@ packages = ["src/surftype"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m \"not hardware\""
 markers = [
     "hardware: needs a camera, screen-recording permission, audio devices or Ollama (skipped by default)",
     "slow: longer benchmark-style tests",
