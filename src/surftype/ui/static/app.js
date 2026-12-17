@@ -88,13 +88,28 @@
       S.answers = s.history.map((h) => ({ question: h.question, raw: h.raw, corrected: h.corrected, answer: h.answer || "", latency: h.latency || {}, error: h.error, done: true }));
       renderAnswers();
     }
-    if (s.recording) S.recording = !!(s.recording.active || s.recording === true);
+    if (s.recording) { S.recording = !!s.recording.active; renderRecording(s.recording); }
     renderStats();
   }
 
   // ---------------------------------------------------------------- status strip
   function renderStats() {
     const st = S.stats || {};
+    running = !!st.recognition_active;
+    $("b-start").disabled = running;
+    $("b-stop").disabled = !running;
+    if (st.recording && !!st.recording.active !== S.recording) {
+      S.recording = !!st.recording.active;
+      renderRecording(st.recording);
+    }
+    $("tr-start").disabled = !running || S.recording;
+    if (!running) {
+      S.hands = S.previewSize = null;
+      S.taps = [];
+      if (S.previewUrl) URL.revokeObjectURL(S.previewUrl);
+      S.previewUrl = null;
+      for (const s of stages) { s.img.hidden = true; s.img.removeAttribute("src"); }
+    }
     const src = pick(st, ["source", "camera"]) || {};
     const srcName = typeof src === "string" ? src : (src.source_id || pick(st, ["source_id"]) || "-");
     const connected = typeof src === "object" ? src.connected : undefined;
@@ -117,7 +132,8 @@
     else setV("st-llm", "-");
     const dbg = pick(st, ["engine_debug", "debug_state", "debug"]);
     S.debug = dbg && typeof dbg === "object" ? dbg : null;
-    const hasPreview = pick(st, ["source.connected"]) !== false;
+    const hasPreview = running && pick(st, ["source.connected"]) !== false;
+    $("stage-empty").textContent = running ? (src.error || "Waiting for video…") : "Capture off. Press Start.";
     $("stage-empty").hidden = !!S.previewSize && hasPreview;
     queueDraw();
   }
@@ -190,11 +206,11 @@
   let previewTimer = null;
   function restartPreview() { clearInterval(previewTimer); previewTimer = setInterval(pollPreview, 1000 / Math.max(1, S.previewFps)); }
   async function pollPreview() {
-    if (S.previewBusy || document.hidden) return;
+    if (!running || S.previewBusy || document.hidden) return;
     S.previewBusy = true;
     try {
       const r = await fetch("/preview.jpg", { cache: "no-store" });
-      if (r.status === 200) {
+      if (running && r.status === 200) {
         const url = URL.createObjectURL(await r.blob());
         const old = S.previewUrl; S.previewUrl = url;
         for (const s of stages) { s.img.src = url; s.img.hidden = false; }
@@ -292,7 +308,7 @@
   document.addEventListener("keydown", (e) => {
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-    if (e.metaKey || e.altKey) return;
+    if (e.metaKey || e.altKey || S.tab === "training") return;
     if (t && t.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return; // keep native button activation
     let handled = true;
     switch (e.key) {
@@ -303,7 +319,7 @@
       case "r": case "R": act("repeat_response"); break;
       case "y": case "Y": act("confirm"); break;
       case "n": case "N": act("reject"); break;
-      case " ": send({ cmd: running ? "stop" : "start" }); running = !running; break;
+      case " ": send({ cmd: running ? "stop" : "start" }); break;
       default: handled = false;
     }
     if (handled) e.preventDefault();
@@ -324,7 +340,8 @@
   function renderRecording(d) {
     $("tr-status").textContent = S.recording ? `Recording to ${d.path || "(unknown path)"}` : `Stopped${d.path ? ": " + d.path : ""}.`;
     $("tr-start").disabled = S.recording; $("tr-stop").disabled = !S.recording;
-    if (S.recording) S.labels = 0;
+    $("tr-next").disabled = S.recording;
+    if (S.recording) { S.labels = 0; $("tr-input").value = ""; }
     updateTrainMeta();
   }
   function updateTrainMeta() {
@@ -334,7 +351,8 @@
   $("tr-input").addEventListener("keydown", (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey || ["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) return;
     if (!S.recording) { $("tr-status").textContent = "Press Start recording first; keys are only labelled while recording."; return; }
-    const key = KEYNAMES[e.key] || (e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase());
+    const key = KEYNAMES[e.key] || e.key.toLowerCase();
+    if (key.length !== 1 && key !== "space" && key !== "backspace") return;
     send({ cmd: "label", label: { type: "key", key, t_client_ms: e.timeStamp } });
     S.labels++; updateTrainMeta();
   });

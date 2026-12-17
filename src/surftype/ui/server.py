@@ -48,6 +48,8 @@ class UIServer:
     def __init__(self, controller: AppController, cfg: SurfTypeConfig) -> None:
         self.controller = controller
         self.cfg = cfg
+        if cfg.ui.host not in _LOOPBACK:
+            raise ValueError("SurfType UI must use a loopback address")
         self.host = cfg.ui.host
         self.port = cfg.ui.port
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -127,9 +129,7 @@ class UIServer:
             raise web.HTTPForbidden(text="bad host")
         origin = request.headers.get("Origin")
         if origin:
-            o = origin.split("://", 1)[-1]
-            o_host = o.rsplit(":", 1)[0] if not o.startswith("[") else o.split("]")[0] + "]"
-            if o_host not in _LOOPBACK and o_host != self.host:
+            if origin != f"{request.scheme}://{request.host}":
                 raise web.HTTPForbidden(text="bad origin")
         return await handler(request)
 

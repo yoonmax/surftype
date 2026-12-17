@@ -45,12 +45,17 @@ Latency definitions (reported in `stats` and TESTING.md):
 
 All implement `FrameSource`. Each returns unique frames only, and keeps `seq` strictly increasing.
 
+* The live UI defers opening the camera or screen until Start or Calibrate. Stop closes live capture, clears
+  the preview and recognizer state, and stops recording. A source generation counter discards in-flight reads.
+  Headless capture, preview, recording and replay are explicit CLI actions.
 * `webcam.py`: OpenCV AVFoundation backend. Background reader thread, latest-frame slot, reconnect with backoff,
   optional mirror and rotate. Needs macOS Camera permission for the terminal app.
 * `video_file.py`: replays a file using its own timestamps (`CAP_PROP_POS_MSEC`), either paced in real time or as fast
   as possible (`is_live=False`, nothing dropped). Use it for glasses footage imported for development and training.
 * `screen.py`: ScreenCaptureKit (`pyobjc`) capture of a single window owned by `camera.screen_app` (default WhatsApp),
-  optionally cropped to the video area. It requests 30 FPS at native resolution. SCK reports idle (unchanged) frames,
+  selected by `camera.screen_window_id` (CLI `--window-id`) or a unique `screen_window_title` substring.
+  The exact app name must match. Reconnect stays pinned to the same process and window. `screen_crop` can
+  restrict the delivered pixels to the video area. It requests 30 FPS at native resolution. SCK reports idle (unchanged) frames,
   and these are not delivered. Fallback: a `screencapture -l <windowID>` loop, at low FPS and flagged as such in stats.
   Needs macOS Screen Recording permission. This is the pjchess transport, upgraded from about 1 screenshot/s to a
   continuous stream.
@@ -219,7 +224,7 @@ duration and hand speed, for the learned model and for debugging.
 
 ## 8. UI (`ui/`)
 
-A local aiohttp server at `127.0.0.1:{ui.port}`. It serves static HTML, CSS and JS, a WebSocket for telemetry and
+A loopback-only aiohttp server with same-origin browser checks at `127.0.0.1:{ui.port}`. It serves static HTML, CSS and JS, a WebSocket for telemetry and
 commands, and `/preview.jpg` frames. The browser draws the landmark and keyboard overlays on a canvas from JSON
 (normalized coordinates), so overlays cost the pipeline nothing. It is used for setup, debugging and training;
 normal use needs no screen.

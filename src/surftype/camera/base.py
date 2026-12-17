@@ -102,12 +102,16 @@ class LiveSource:
     def _ingest(self, image: np.ndarray, t_capture: float | None = None, **meta: object) -> bool:
         """Offer a raw frame. Returns True if it was accepted as unique."""
         now = time.monotonic()
+        if self._stop.is_set():
+            return False
         self._raw.add(now)
         if self._dedup.is_duplicate(image):
             self._duplicates += 1
             return False
         image = apply_transform(image, self.mirror, self.rotate)
         with self._cond:
+            if self._closed:
+                return False
             self._seq += 1
             frame = Frame(
                 image=image,
@@ -131,6 +135,8 @@ class LiveSource:
         self._error = error
 
     def _start_thread(self, target, name: str) -> None:  # noqa: ANN001
+        if self._thread is not None and self._thread.is_alive():
+            raise RuntimeError("previous capture is still stopping")
         self._stop.clear()
         self._closed = False
         self._thread = threading.Thread(target=target, name=name, daemon=True)
@@ -146,11 +152,16 @@ class LiveSource:
     def close(self) -> None:
         self._stop.set()
         with self._cond:
+            self._slot = None
             self._closed = True
             self._cond.notify_all()
         if self._thread is not None and self._thread is not threading.current_thread():
             self._thread.join(timeout=3.0)
+        if self._thread is not None and self._thread.is_alive():
+            self._set_state(False, "capture is still stopping")
+            return
         self._thread = None
+        self._dedup.reset()
         self._connected = False
         self._on_closed()
 

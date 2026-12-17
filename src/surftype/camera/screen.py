@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 from dataclasses import dataclass
+from functools import cache
 from typing import Any
 
 import cv2
@@ -200,6 +201,7 @@ def _dispatch_queue(label: bytes) -> Any:
     return objc.objc_object(c_void_p=ptr)
 
 
+@cache  # PyObjC registers the class name process-wide, including across restarts.
 def _make_output_class() -> Any:
     import objc
     import ScreenCaptureKit as sck  # noqa: F401  (registers the protocols)
@@ -237,6 +239,7 @@ class ScreenSource(LiveSource):
             rotate=cfg.rotate,
         )
         self.cfg = cfg
+        self._selected: tuple[int, int] | None = None  # PID and window ID, pinned across reconnects
         self._stream: Any = None
         self._output: Any = None
         self._stream_dead = threading.Event()
@@ -244,11 +247,15 @@ class ScreenSource(LiveSource):
 
     # -- lifecycle ---------------------------------------------------------
     def open(self) -> None:
-        if self._thread is not None:
+        if self._thread is not None and self._thread.is_alive() and not self._stop.is_set():
             return
         if not IS_MACOS:
             self._set_state(False, "screen capture is only available on macOS")
             raise RuntimeError("screen capture is only available on macOS")
+        if not self.cfg.screen_app.strip() or (
+            self.cfg.screen_window_id is None and not self.cfg.screen_window_title.strip()
+        ):
+            raise ValueError("Select the call with --window-id from surftype sources or a unique screen_window_title")
         self._start_thread(self._run, "screen-capture")
 
     def _on_closed(self) -> None:
@@ -270,6 +277,10 @@ class ScreenSource(LiveSource):
         while not self._stop.is_set():
             try:
                 found = self._find_sck_window()
+            except ValueError as exc:
+                self._set_state(False, str(exc))
+                self._stop.wait(1.0)
+                continue
             except Exception as exc:  # noqa: BLE001
                 self._set_state(False, f"cannot list windows ({exc}). {screen_hint()}")
                 if self._stop.wait(min(retry, 5.0)):
@@ -283,17 +294,20 @@ class ScreenSource(LiveSource):
                     break
                 retry = min(retry * 2, 5.0)
                 continue
+            if self._stop.is_set():
+                break
             retry = 1.0
             sck_window, info = found
             self._meta = {"window_id": info.window_id, "window_title": info.title, "app": info.app}
             self._stream_dead.clear()
+            self._meta["transport"] = "screencapturekit"
             try:
                 self._start_stream(sck_window)
             except Exception as exc:  # noqa: BLE001
                 log.warning("ScreenCaptureKit start failed: %s", exc)
-                self._run_fallback(info, f"ScreenCaptureKit unavailable ({exc})")
+                if not self._stop.is_set():
+                    self._run_fallback(info, f"ScreenCaptureKit unavailable ({exc})")
                 continue
-            self._meta["transport"] = "screencapturekit"
             self._set_state(True, None)
             log.info("capturing window %s via ScreenCaptureKit", info)
             while not self._stop.is_set() and not self._stream_dead.is_set():
@@ -307,13 +321,20 @@ class ScreenSource(LiveSource):
     def _find_sck_window(self) -> tuple[Any, WindowInfo] | None:
         windows = _sck_shareable_windows()
         infos = [(w, _sck_info(w)) for w in windows]
-        best = match_window([i for _, i in infos], self.cfg.screen_app, self.cfg.screen_window_title)
-        if best is None:
+        matches = [
+            (window, info) for window, info in infos
+            if info.app.casefold() == self.cfg.screen_app.strip().casefold()
+            and (self.cfg.screen_window_id is None or self.cfg.screen_window_id == info.window_id)
+            and (self._selected is None or self._selected == (info.pid, info.window_id))
+            and match_window([info], self.cfg.screen_app, self.cfg.screen_window_title)
+        ]
+        if len(matches) > 1:
+            raise ValueError("multiple windows match, specify the call's --window-id")
+        if not matches:
             return None
-        for w, i in infos:
-            if i.window_id == best.window_id:
-                return w, i
-        return None
+        window, info = matches[0]
+        self._selected = (info.pid, info.window_id)
+        return window, info
 
     # -- SCStream ----------------------------------------------------------
     def _start_stream(self, sck_window: Any) -> None:

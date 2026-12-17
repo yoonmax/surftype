@@ -8,6 +8,8 @@ source = "webcam"          # webcam | file | screen
 webcam_index = 0
 # file_path = "~/Movies/glasses-typing.mp4"
 screen_app = "WhatsApp"    # window owner for source = "screen" (glasses video call)
+# Prefer --window-id from "surftype sources" each session. Alternatively match a unique call title.
+# screen_window_title = "Video call"
 # screen_crop = [0.0, 0.08, 1.0, 0.84]   # x, y, w, h fractions of the window (video area only)
 
 [tracking]

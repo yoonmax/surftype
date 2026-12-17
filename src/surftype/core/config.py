@@ -28,6 +28,7 @@ class CameraConfig:
     file_realtime: bool = True  # replay at recorded speed (False = as fast as possible)
     file_loop: bool = False
     screen_app: str = "WhatsApp"  # for source = "screen": owning app of the window
+    screen_window_id: int | None = None  # choose the exact call window from surftype sources
     screen_window_title: str = ""  # optional substring filter
     screen_crop: tuple[float, float, float, float] | None = None  # x, y, w, h (0-1) of window
     mirror: bool = False  # horizontally flip frames (selfie view)

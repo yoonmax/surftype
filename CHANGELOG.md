@@ -4,6 +4,8 @@ All notable changes. Dates are UTC.
 
 ## [Unreleased]
 ### Added
+- M3 explicit live activation, camera release on Stop, scoped ScreenCaptureKit call selection and restart
+  tests. Restricted the UI to loopback and same-origin browser requests. Suppress gesture controls during recording.
 - M2 motion compensation using the other fingertips, timestamp-based aim, distal bone jitter rejection and
   revised press thresholds. Added `surftype eval`, privacy-conscious recording reports and a reproducible
   held-out synthetic benchmark, including high-noise failures.

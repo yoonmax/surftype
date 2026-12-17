@@ -20,12 +20,15 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   30 WPM, seeds 0–3, low noise, mean synthetic raw CER went from 46.4% to 15.1% egocentric and 28.3% to
   15.3% facing. Combined suite passed 123 tests with one hardware exclusion, plus Ruff. The separate 160-run held-out benchmark is in TESTING.md. All high-noise cases failed to
   calibrate. Use `uv run surftype eval sim` or `uv run surftype eval RECORDING_DIR` to reproduce a trial.
-- Ollama has been installed locally and a model pull started. Verify availability before testing answers.
+- Published the synthetic evaluation checkpoint as `67d0053`. M3 live capture now waits for activation in
+  the UI, releases on Stop, and pins the selected call by process and window. Start/restart passed the
+  hardware-marked test on its own generated window. 126 default tests passed, two hardware exclusions.
+- Installed Ollama and verified the configured qwen3:8b download (5.2 GB). Local answer test next.
 
 ## Next actions
 
 1. Prioritize real data collection and high-noise robustness. Avoid tuning on HELDOUT.
-2. Validate explicit capture activation and stopping, safe selection of a call window and reconnects for M3.
+2. Verify the actual Adventurer call in H3 with `uv run surftype --window-id ID --view egocentric`.
 3. Use the existing Gaussian fitter with aligned physical and prompt labels for M4. Compare on separate sessions.
 4. Keep the answer path local, test speech routing and exercise the assistant with a local model when available.
 

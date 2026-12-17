@@ -58,14 +58,19 @@ character from WPM. Keep personal test prompts and recordings separate from tuni
 1. `uv run surftype` → browser opens the control UI. Click **Start**, rest both hands on the desk in home-row posture
    until calibration shows "calibrated".
 2. Type the prompt words shown on the Training tab slowly on the bare desk; thumbs for space.
-3. Hold both fists ~1 s to submit (or press Enter in the UI).
-4. Report raw vs corrected text. Use **Record** on the Training tab to save a labelled session for offline evaluation.
+3. Review uncertain words. Submit deliberately with Enter or hold both fists for about one second.
+4. For evaluation start a separate recording from Training **before** resting still for two seconds.
+   Type the shown prompt and leave a one-second tail. Stop recording. Gesture controls are disabled while
+   recording. Only the focused training field accepts physical key labels. Video saving is opt-in.
 
 ### H3 — Glasses video via WhatsApp (M3)
 1. Install WhatsApp on the Mac with a second account (or use WhatsApp Desktop linked to another number).
 2. From the glasses/phone, start a WhatsApp video call to that account; switch the call to the glasses camera.
 3. Grant Screen Recording to your terminal app. Run `uv run surftype sources` to confirm the WhatsApp window is listed.
-4. `uv run surftype --source screen --view egocentric`; the UI shows unique FPS and latency — report them.
+4. Identify the call window ID, never a chat window. Set `camera.screen_crop` to the video region if necessary.
+   Run `uv run surftype --window-id ID --view egocentric` with that number. Choose Start and check the preview.
+   The UI shows unique FPS and latency. Stop releases capture and ends recording. A replacement call window
+   needs a new selection. No physical call has been verified.
 
 ### H4 — Speech to glasses (M5)
 1. Install BlackHole 2ch (free, needs admin password): `brew install blackhole-2ch` or the .pkg from existential.audio.
@@ -81,6 +86,7 @@ character from WPM. Keep personal test prompts and recordings separate from tuni
 | 2026-12-17 | M1 `fe8bc1c` isolated archive | default pytest selection | 105 passed, one hardware test deselected | verified |
 | 2026-12-17 | M1 inference only | cached MediaPipe two-hand photo, 10 warm-ups then 100 frames, CPU | p50 5.31 ms, p95 5.46 ms | verified |
 | 2026-12-17 | M1 ScreenCaptureKit | dedicated changing-color AppKit window, matched by PID and title | 13 unique frames via SCStream | verified, no call involved |
+| 2026-12-17 | ScreenCaptureKit open, stop and reopen | own AppKit color window | both streams produced changing frames from the bound window | verified |
 | 2026-12-17 | Webcam access from agent shell | built-in camera | not authorized (expected: agent shell lacks permission) | ⏳ needs H1 |
 
 Targets (PROJECT_SPEC §14) — status:

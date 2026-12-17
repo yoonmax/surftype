@@ -109,6 +109,7 @@ class Pipeline:
         self._engine_lock = threading.RLock()
         self._session_lock = threading.RLock()
         self._recognition_active = True
+        self._generation = 0
         self._calibration = CalibrationState.UNCALIBRATED
         self._warnings: list[str] = []
 
@@ -148,12 +149,14 @@ class Pipeline:
         return self.finished
 
     # ------------------------------------------------------------------ lifecycle
-    def start(self) -> None:
+    def start(self, *, wait_for_activation: bool = False) -> None:
         if self._started:
             return
         self._build()
         assert self._source is not None
-        self._source.open()
+        self._recognition_active = not (wait_for_activation and self._source.is_live)
+        if self._recognition_active:
+            self._source.open()
         self._started = True
         self._stop.clear()
         self._spawn_processing()
@@ -164,11 +167,12 @@ class Pipeline:
         if not self._started:
             return
         self._stop.set()
+        self._recognition_active = False
         for t in (self._proc_thread, self._stats_thread):
             if t is not None and t is not threading.current_thread():
                 t.join(timeout=3.0)
-        self.stop_recording()
         with self._source_lock:
+            self._invalidate_capture()
             if self._source is not None:
                 self._source.close()
         if self._tracker is not None:
@@ -246,6 +250,10 @@ class Pipeline:
         while not self._stop.is_set():
             with self._source_lock:
                 source = self._source
+                active, generation = self._recognition_active, self._generation
+            if not active:
+                self._stop.wait(0.05)
+                continue
             if source is None:
                 break
             try:
@@ -254,18 +262,21 @@ class Pipeline:
                 log.exception("source read failed")
                 self._stop.wait(0.2)
                 continue
-            if frame is None:
-                if source.finished:
-                    self._bus.publish("log", {"level": "info", "msg": "source finished"})
-                    break
-                continue
             try:
-                self._handle_frame(source, frame)
-                cal = self._calibration_state()
-                if cal != last_cal_publish:
-                    last_cal_publish = cal
+                with self._source_lock:
+                    if generation != self._generation or self._stop.is_set():
+                        continue  # An in-flight read from a stopped or replaced source.
+                    if frame is None:
+                        if source.finished:
+                            self._bus.publish("log", {"level": "info", "msg": "source finished"})
+                            break
+                        continue
+                    self._handle_frame(source, frame)
+                    cal = self._calibration_state()
                     self._calibration = cal
-                    self._bus.publish("calibration", cal)
+                    if cal != last_cal_publish:
+                        last_cal_publish = cal
+                        self._bus.publish("calibration", cal)
             except Exception:  # noqa: BLE001
                 self._errors += 1
                 if self._errors <= 5 or self._errors % 100 == 0:
@@ -300,7 +311,7 @@ class Pipeline:
                     with self._session_lock:
                         if self._session is not None:
                             self._session.handle_keys(out)
-                elif isinstance(out, ControlEvent):
+                elif isinstance(out, ControlEvent) and rec is None:
                     self._dispatch_control(out)
         done = time.perf_counter()
         self._proc_ms.append((done - t0) * 1000.0)
@@ -332,12 +343,36 @@ class Pipeline:
                     self._session.handle_control(ev)
 
     def start_recognition(self) -> None:
-        self._recognition_active = True
+        with self._source_lock:
+            if self._recognition_active:
+                return
+            if self._source is not None and self._source.is_live:
+                self._source.open()
+            self._recognition_active = True
+        self._bus.publish("stats", self.stats_payload())
 
     def stop_recognition(self) -> None:
-        with self._engine_lock:
+        with self._source_lock:
             self._recognition_active = False
-            self._reset_engine()
+            self._invalidate_capture()
+            if self._source is not None and self._source.is_live:
+                self._source.close()
+        self._bus.publish("stats", self.stats_payload())
+
+    def _invalidate_capture(self) -> None:
+        self._generation += 1
+        self.stop_recording()
+        if self._tracker is not None and hasattr(self._tracker, "reset"):
+            self._tracker.reset()
+        self._reset_engine()
+        self._latest_frame = self._last_hf = None
+        with self._preview_lock:
+            self._preview = None
+            self._preview_seq = -1
+        self._latency_ms.clear()
+        self._tap_ms.clear()
+        self._proc_ms.clear()
+        self._proc_times.clear()
 
     def _reset_engine(self) -> None:
         with self._engine_lock:
@@ -347,7 +382,7 @@ class Pipeline:
 
     def calibrate(self) -> None:
         """Start calibration. Calibration progresses on live frames, so it also (re)activates recognition."""
-        self._recognition_active = True
+        self.start_recognition()
         if self._engine is None:
             self._warn("calibration requested but no recognition engine is available")
             return
@@ -375,24 +410,22 @@ class Pipeline:
         cam = dataclasses.replace(self.cfg.camera, **updates)
         new_cfg = dataclasses.replace(self.cfg, camera=cam)
         new_source = make_source(new_cfg)
-        new_source.open()
         with self._source_lock:
+            if self._recognition_active or not new_source.is_live:
+                new_source.open()
+            self._invalidate_capture()
             old, self._source = self._source, new_source
             self.cfg.camera = cam
         if old is not None:
             old.close()
-        if self._tracker is not None and hasattr(self._tracker, "reset"):
-            self._tracker.reset()
-        self._reset_engine()
-        self._latest_frame = None
-        with self._preview_lock:
-            self._preview = None
         if self._started and (self._proc_thread is None or not self._proc_thread.is_alive()):
             self._spawn_processing()
 
     # ------------------------------------------------------------------ recording
     def start_recording(self, prompt: str = "", save_video: bool = False) -> str:
-        with self._rec_lock:
+        with self._source_lock, self._rec_lock:
+            if not self._recognition_active:
+                raise RuntimeError("Start capture before recording")
             if self._recorder is not None and self._recorder.active:
                 raise RuntimeError("a recording is already running")
             src = self._source
@@ -432,10 +465,10 @@ class Pipeline:
 
     # ------------------------------------------------------------------ preview / snapshot
     def latest_preview(self) -> tuple[bytes, dict] | None:
-        frame = self._latest_frame
-        if frame is None:
-            return None
         with self._preview_lock:
+            frame = self._latest_frame
+            if frame is None or not self._recognition_active:
+                return None
             now = time.monotonic()
             min_dt = 1.0 / max(self.cfg.ui.preview_fps, 1e-3)
             if self._preview is not None and (frame.seq == self._preview_seq or now - self._preview_t < min_dt):

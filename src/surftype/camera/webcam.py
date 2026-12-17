@@ -47,7 +47,7 @@ class WebcamSource(LiveSource):
     def open(self) -> None:
         """Start the reader thread. Never raises on a missing camera: the failure is
         reported in ``stats().error`` and opening is retried with backoff."""
-        if self._thread is not None:
+        if self._thread is not None and self._thread.is_alive() and not self._stop.is_set():
             return
         self._start_thread(self._run, f"webcam-{self.cfg.webcam_index}")
 

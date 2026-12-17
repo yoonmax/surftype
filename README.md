@@ -19,10 +19,12 @@ MediaPipe hand model. The English lexicon comes from the installed wordfreq pack
 - `uv run surftype eval sim --view egocentric` checks the engine offline with synthetic landmarks.
   `uv run surftype eval RECORDING_DIR` scores your labelled recording without contacting the assistant.
 - `uv run surftype preview` checks your webcam and hand labels. Grant Camera access only for your own session.
-- `uv run surftype` runs the control UI. Rest your hands in home-row posture on a blank desk until calibrated.
+- `uv run surftype` opens the control UI with live capture off. Click Start and rest your hands in home-row posture on a blank desk until calibrated.
   Tap with a thumb for space. Compare raw and corrected text, review uncertain words and press Enter to submit.
   Two closed fists held together also submit. Ctrl-C exits capture and the local server.
 - `uv run surftype --file PATH --view egocentric` replays your own imported POV video.
+- For a supported Adventurer POV call, identify your own WhatsApp **call** with `uv run surftype sources`.
+  Use `uv run surftype --window-id ID --view egocentric` and select Start. Stop releases the live source.
 - Answers require a local Ollama server with the configured model (default `qwen3:8b`). Speech uses macOS
   `say`. See [hardware tests](TESTING.md) for optional BlackHole call routing.
 

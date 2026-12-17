@@ -54,6 +54,8 @@ def _config_from_args(args: argparse.Namespace) -> SurfTypeConfig:
         cam["source"] = "file"
     if getattr(args, "source", None):
         cam["source"] = args.source
+    if getattr(args, "window_id", None) is not None:
+        cam.update(source="screen", screen_window_id=args.window_id)
     if getattr(args, "fast", False):
         cam["file_realtime"] = False
     if getattr(args, "loop", False):
@@ -101,7 +103,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     cfg = _config_from_args(args)
     pipeline = Pipeline(cfg)
     try:
-        pipeline.start()
+        pipeline.start(wait_for_activation=cfg.ui.enabled and cfg.camera.source != "file")
     except Exception as exc:  # noqa: BLE001
         print(f"error: could not start the pipeline: {exc}", file=sys.stderr)
         return 1
@@ -506,6 +508,7 @@ def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--config", help="config TOML (default: $SURFTYPE_CONFIG or ~/.surftype/config.toml)")
     common.add_argument("--source", choices=["webcam", "file", "screen"], help="frame source")
+    common.add_argument("--window-id", type=int, help="exact call window ID from sources (implies screen)")
     common.add_argument("--file", help="video file to replay (implies --source file)")
     common.add_argument("--fast", action="store_true", help="replay files as fast as possible instead of real time")
     common.add_argument("--loop", action="store_true", help="loop file replay")
