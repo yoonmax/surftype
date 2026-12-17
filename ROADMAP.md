@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ not started · 🔒 blocke
 | **M3** Meta glasses connection | 🔒 🟡 | Explicit window selection and live capture controls implemented. ScreenCaptureKit verified. Awaiting Adventurer POV and a live call to a second account |
 | **M4** Personalised typing model | 🟡 | Gaussian key fitting and an optional Conv1D/GRU tap detector trained and compared synthetically. Needs personal data and real held-out evaluation |
 | **M5** AI + audio loop | 🟡 | Local qwen3:8b answer and macOS speech-to-file verified. Call routing via BlackHole and playback on glasses pending |
-| **M6** Optimisation & polish | 🟡 | One-command startup verified with local services. Remaining work includes latency, robustness, UI polish, iPhone/DAT re-evaluation (needs full Xcode; DAT does not list Adventurer) |
+| **M6** Optimisation & polish | 🟡 | Locked user-level CLI installer and offline calibration diagnostics added. Installed command verified with local services. Remaining work includes latency, robustness, UI polish, iPhone/DAT re-evaluation (needs full Xcode; DAT does not list Adventurer) |
 
 ## Next concrete tasks
 See HANDOFF.md → "Next actions" (kept authoritative there).

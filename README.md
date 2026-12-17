@@ -2,9 +2,9 @@
 
 **Turn any surface into a keyboard.**
 
-SurfType is a camera-based invisible keyboard and wearable AI assistant. Wearing Meta Adventurer AI glasses, you type on
-a completely blank desk; SurfType tracks your hands, reconstructs the text, answers with a local LLM, and speaks the
-answer through the glasses.
+SurfType turns fingertip motion on a blank desk into text. Review the draft, submit it to a local language
+model and hear the answer using macOS speech. The goal is to use Meta Adventurer glasses for both the
+camera and audio, with no physical keyboard, printed layout or paid service.
 
 > **Prototype.** Capture, hand tracking, a rule-based keyboard and local decoding run together.
 > Blank-desk accuracy, Meta Adventurer POV calling and audio delivery on the glasses remain unverified.
@@ -12,10 +12,25 @@ answer through the glasses.
 
 ## Run on macOS
 
-Install uv, then run `uv sync --locked` and `uv run surftype doctor`. The first tracker launch fetches the free
-MediaPipe hand model. The English lexicon comes from the installed wordfreq package. Personal data stays under
+With uv installed, run these commands in the checkout to put the `surftype` command on your user PATH.
+
+```sh
+uv run --no-project --python 3.12 python scripts/install_cli.py --train
+surftype doctor
+surftype
+```
+
+The installer uses the versions in `uv.lock` and an editable uv tool environment. Keep the checkout in place.
+Omit `--train` for a smaller install without PyTorch. If the uv tool directory is outside your shell PATH,
+use the command path printed by the installer. No shell configuration is edited.
+
+For development, use `uv sync --locked` and `uv run surftype` in the repository. The first tracker launch
+fetches the free MediaPipe hand model. The English lexicon comes from the installed wordfreq package. Personal data stays under
 `~/.surftype/`. Copy [config.example.toml](config.example.toml) to that directory as `config.toml` to customize it.
 
+- `surftype calibrate sim --require-both` checks synthetic home-row calibration with the camera off.
+  Replace `sim` with a landmark recording directory to inspect tracking, unstable depth and time to calibration.
+  This diagnostic leaves the live calibration unchanged.
 - `uv run surftype eval sim --view egocentric` checks the engine offline with synthetic landmarks.
   `uv run surftype eval RECORDING_DIR` scores your labelled recording without contacting the assistant.
 - `uv run surftype preview` checks your webcam and hand labels. Grant Camera access only for your own session.

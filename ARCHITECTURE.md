@@ -110,6 +110,11 @@ Auto-calibration: if `recognition.auto_recalibrate` is set and the engine is UNC
 qualifying stillness. Re-anchoring while CALIBRATED: whenever a hand rests still on the home row for ≥ 1.5 s and all
 its fingertips are within 0.5 key of their rest positions, the drift anchor is refreshed. This compensates for drift.
 
+The offline `calibrate` command replays unlabelled or labelled handframes through this same calibration path.
+It uses the rule detector without personal weights so it works before training. It prints per-hand counts,
+first readiness and final calibration status only. It never opens a source, starts the assistant, prints prompt text
+or applies a recording's camera geometry to a new session.
+
 ### 5.3 Drift and head motion
 
 * Per hand, a baseline anchor `B(t)` = EMA of `A(t)` with time constant `drift_time_constant_s`. It is not updated

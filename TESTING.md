@@ -18,6 +18,7 @@ simulator geometry, calibration, tap detector, key mapper, gestures, decoder, me
 |---|---|
 | `uv run python scripts/sim_benchmark.py` | **synthetic** tap P/R/F1, CER raw/corrected, WER, WPM on held-out sentences, two views, two noise levels, two speeds |
 | `uv run surftype bench-tracking --file VIDEO` | tracker ms/frame p50/p95, unique frames, hand-detection ratio |
+| `surftype calibrate RECORDING_DIR --require-both` | offline per-hand tracking counts, unstable depth and first calibration time. No labels needed |
 | `uv run surftype eval RECORDING_DIR` | real-recording tap P/R, CER/WER (needs labelled recording) |
 
 Simulator results validate plumbing and catch regressions. **They are not real-world accuracy.**
@@ -138,6 +139,7 @@ saved in the model. Personal improvement and the 90% target are untested.
 | 2026-12-17 | M1 inference only | cached MediaPipe two-hand photo, 10 warm-ups then 100 frames, CPU | p50 5.31 ms, p95 5.46 ms | verified |
 | 2026-12-17 | M1 ScreenCaptureKit | dedicated changing-color AppKit window, matched by PID and title | 13 unique frames via SCStream | verified, no call involved |
 | 2026-12-17 | ScreenCaptureKit open, stop and reopen | own AppKit color window | both streams produced changing frames from the bound window | verified |
+| 2026-12-17 | Installed editable uv command with train extra | invoked outside checkout with a temporary config and inactive screen source | UI, tracker, engine, session, model and speech ready. Preview HTTP 204. Zero frames processed. Clean shutdown | verified |
 | 2026-12-17 | Run command and local UI | no browser, capture off | all components loaded, zero frames, preview HTTP 204, model and speech ready, app-owned server exited cleanly | verified |
 | 2026-12-17 | Local answer and synthesis | explicit fixed synthetic key sequence, qwen3:8b, macOS say to temporary AIFF | correct arithmetic, 3.20 s to first chunk, 3.34 s to answer, 72,304 audio bytes | verified once, no speaker output |
 | 2026-12-17 | Webcam permissions | macOS AVFoundation | authorization granted. Live hand-tracking check deferred. Listing now requires explicit --probe to open devices | H1 untested |

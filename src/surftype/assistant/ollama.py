@@ -10,7 +10,7 @@ import urllib.request
 from collections.abc import Iterator
 
 from ..core.config import AssistantConfig, SurfTypeConfig
-from .local import local_endpoint, local_opener
+from .local import DEFAULT, local_endpoint, local_opener
 from .text import ThinkFilter
 
 log = logging.getLogger(__name__)
@@ -51,7 +51,10 @@ class OllamaClient:
             with self._http.open(self.base + "/api/tags", timeout=c.connect_timeout_s) as r:
                 data = json.load(r)
         except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
-            return False, f"ollama not reachable at {self.base} ({_reason(e)}); start it with: ollama serve"
+            detail = f"ollama not reachable at {self.base} ({_reason(e)})"
+            if c.auto_start_ollama and self.base == DEFAULT:
+                return False, f"{detail}. SurfType attempts to start local Ollama when the app launches."
+            return False, f"{detail}. Start a local server with ollama serve at the configured address."
         names = [m.get("name") or m.get("model") or "" for m in data.get("models", [])]
         if any(_model_matches(c.model, n) for n in names):
             return True, f"ollama ok, model {c.model}"

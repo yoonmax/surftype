@@ -48,6 +48,19 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   The full suite with the train extra passed 148 tests, Ruff passed, and all three hardware checks passed
   separately without webcam access. Local speech was synthesized to a temporary file without playback.
 
+- Published the optional temporal detector as `bde6b6b`. The installed `surftype` command uses a user-level
+  editable uv environment with locked Python 3.12 dependencies and the train extra. Installation and startup
+  outside the checkout were verified with capture off. Both local services became ready, zero frames were
+  processed and the app-owned server exited cleanly. The passive doctor check returned 13 OK, two warnings
+  (no idle Ollama listener and BlackHole absent), zero failures. No shell profile changes.
+- `surftype calibrate sim --require-both` checks calibration without a camera. With a recording directory in
+  place of `sim`, it reports per-hand tracking counts, unstable depth and first readiness without prompt text.
+  `surftype doctor` now validates the selected detector and explains automatic local assistant startup.
+
+Final verification for this package passed 152 default tests with the train extra and all three separate
+hardware checks. Ruff passed. The separate checks cover ScreenCaptureKit and qwen3:8b through speech to a
+temporary file. No webcam access or speaker playback was required.
+
 ## Next actions
 
 1. Prioritize real data collection and high-noise robustness. Avoid tuning on HELDOUT.

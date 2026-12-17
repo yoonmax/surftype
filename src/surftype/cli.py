@@ -1,8 +1,7 @@
 """SurfType command line. ``surftype`` / ``python -m surftype``.
 
-Subcommands: run (default), preview, record, sources, doctor, bench-tracking. Other packages add
-``calibrate``, ``eval`` and ``train`` by providing ``surftype.<pkg>.cli.add_parser(subparsers, common)``
-(see ``EXTENSIONS``); until they exist those commands print a clear "not available" message.
+Subcommands: run (default), preview, record, sources, doctor, bench-tracking, calibrate, eval and train.
+Offline evaluation and training commands register through add_parser (see EXTENSIONS).
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ log = logging.getLogger("surftype")
 
 # command name -> module providing ``add_parser(subparsers, common)``
 EXTENSIONS: dict[str, str] = {
-    "calibrate": "surftype.controls.cli",
+    "calibrate": "surftype.eval.calibration",
     "eval": "surftype.eval.cli",
     "train": "surftype.training.cli",
 }
@@ -369,6 +368,14 @@ def run_doctor(cfg: SurfTypeConfig) -> list[Check]:
             checks.append(Check(WARN, "hand model", f"not downloaded yet ({mp}); fetched automatically on first run"))
     except Exception as exc:  # noqa: BLE001
         checks.append(Check(WARN, "hand model", str(exc)))
+
+    try:
+        from .recognition import make_engine
+
+        make_engine(cfg)
+        checks.append(Check(OK, "recognition detector", cfg.recognition.detector))
+    except (ImportError, OSError, ValueError, KeyError, TypeError) as exc:
+        checks.append(Check(FAIL, "recognition detector", str(exc)))
 
     cp = camera_permission()
     app = terminal_app_name()

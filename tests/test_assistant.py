@@ -215,3 +215,14 @@ def test_local_server_only_stops_the_child_it_started(monkeypatch):
     server.close()
     server.close()
     child.terminate.assert_called_once()
+def test_passive_health_explains_automatic_startup(monkeypatch):
+    client = OllamaClient(SurfTypeConfig())
+
+    def offline(*args, **kwargs):
+        raise ConnectionRefusedError("offline")
+
+    monkeypatch.setattr(client._http, "open", offline)
+    ok, message = client.available()
+    assert not ok and "when the app launches" in message
+    client.cfg.auto_start_ollama = False
+    assert "ollama serve" in client.available()[1]

@@ -4,6 +4,8 @@ All notable changes. Dates are UTC.
 
 ## [Unreleased]
 ### Added
+- A user-level installer with locked dependencies, a camera-free calibration report for each hand,
+  and a detector configuration check in `surftype doctor`.
 - Optional Conv1D/GRU tap detector with shared online and training windows, local numeric weight files,
   explicit model selection and a held-out benchmark. The rule detector remains the default.
 - Keep raw world landmarks in local recordings and use them for depth reliability and tap timing.

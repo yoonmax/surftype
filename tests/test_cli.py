@@ -188,3 +188,12 @@ def test_sources_lists_without_opening_cameras(cfg_file, capsys, monkeypatch):
     assert "Webcams" in out and "Capturable windows" in out and "--probe" in out
 
 
+def test_doctor_rejects_unconfigured_learned_detector(cfg_file, capsys, monkeypatch):
+    from pathlib import Path
+
+    settings = Path(cfg_file)
+    settings.write_text(settings.read_text() + '\n[recognition]\ndetector = "learned"\n')
+    monkeypatch.setattr(cli, "_run", lambda *args, **kwargs: None)
+    assert cli.main(["doctor", "--config", cfg_file]) == 1
+    out = capsys.readouterr().out
+    assert "[FAIL] recognition detector" in out and "learned_model_path" in out

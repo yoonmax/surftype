@@ -71,3 +71,34 @@ def test_annotated_recording_provenance_and_cli_privacy(tmp_path, capsys):
     assert cli.main(["eval", "sim", "--config", str(config), "--text", "dad"]) == 0
     assert json.loads(capsys.readouterr().out)["label"] == "synthetic"
     assert cli.main(["eval", str(tmp_path / "missing")]) != 0
+
+
+def test_offline_calibration_reports_both_hands_and_unstable_depth(capsys, monkeypatch):
+    from surftype import camera
+
+    monkeypatch.setattr(camera, "make_source", lambda cfg: pytest.fail("opened a live source"))
+    assert cli.main(["calibrate", "sim", "--require-both", "--noise", "none"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["ready_hands"] == 2 and result["label"] == "synthetic"
+    assert all(row["first_ready_s"] >= 1 for row in result["hands"].values())
+    assert cli.main(["calibrate", "sim", "--noise", "high"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["ready_hands"] == 0
+    assert all(row["status"] == "unstable depth" for row in result["hands"].values())
+
+
+def test_offline_calibration_needs_no_prompt_and_honors_require_both(tmp_path, capsys):
+    from surftype.core.types import Handedness
+
+    sim = simulate_script([("rest", 2)], noise="none")
+    for hf in sim.handframes:
+        del hf.hands[Handedness.LEFT]
+    directory = save_recording(Recording(None, {"synthetic": True}, sim.handframes), tmp_path / "partial")
+    args = ["calibrate", str(directory)]
+    assert cli.main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["hands"]["left"]["status"] == "hand not tracked"
+    assert result["ready_hands"] == 1 and "text" not in result
+    assert cli.main([*args, "--require-both"]) == 1
+    assert cli.main(["calibrate", str(tmp_path / "missing")]) == 1
+    assert "calibration check failed" in capsys.readouterr().err
