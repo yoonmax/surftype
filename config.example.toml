@@ -1,0 +1,32 @@
+# SurfType configuration example. Copy to ~/.surftype/config.toml and edit.
+# Every key is optional; defaults live in src/surftype/core/config.py.
+
+data_dir = "~/.surftype"
+
+[camera]
+source = "webcam"          # webcam | file | screen
+webcam_index = 0
+# file_path = "~/Movies/glasses-typing.mp4"
+screen_app = "WhatsApp"    # window owner for source = "screen" (glasses video call)
+# screen_crop = [0.0, 0.08, 1.0, 0.84]   # x, y, w, h fractions of the window (video area only)
+
+[tracking]
+view = "facing"            # facing (laptop webcam) | egocentric (glasses / overhead)
+
+[recognition]
+detector = "rule"
+
+[gestures]
+submit_hold_s = 0.8        # hold both fists to submit
+
+[assistant]
+model = "qwen3:8b"         # any model pulled in Ollama
+max_answer_sentences = 3
+
+[audio]
+voice = ""                 # `say -v '?'` lists voices
+rate_wpm = 190
+output_device = ""         # "BlackHole 2ch" routes speech into the WhatsApp call → glasses speakers
+
+[ui]
+port = 8765
