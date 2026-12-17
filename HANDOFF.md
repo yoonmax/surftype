@@ -37,6 +37,11 @@ Updated 2026-12-17. Work is on `main`. Read [AGENTS.md](AGENTS.md), [spec](PROJE
   The neural temporal detector has not been trained or integrated. Latest default suite passed 139 tests,
   with 3 hardware checks excluded. The hardware suite passed separately. Ruff and JS syntax checks passed.
 
+- Published training and opt-in probing as `af92395`. Tracker observations now include optional raw world
+  landmarks for stability checks and short presses. The updated suite passed 142 tests with three hardware
+  exclusions and Ruff clean. See TESTING.md for 160 synthetic filtered typing trials and 80 idle trials.
+  High noise still fails calibration. Installed the existing locked PyTorch extra for offline M4 work.
+
 ## Next actions
 
 1. Prioritize real data collection and high-noise robustness. Avoid tuning on HELDOUT.

@@ -209,6 +209,7 @@ class MediaPipeTracker:
                 score=det.score,
                 tracked=True,
                 raw_image=det.image.copy(),
+                raw_world=det.world.copy(),
             )
             hands[label] = obs
             st.last_obs, st.last_t, st.last_wrist = obs, t, det.wrist.copy()

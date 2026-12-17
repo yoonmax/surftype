@@ -46,6 +46,27 @@ For a single trial use `uv run surftype eval sim --view egocentric --noise low -
 tap metrics and measured WPM are unavailable. Timed labels use first-to-last key intervals and exclude the first
 character from WPM. Keep personal test prompts and recordings separate from tuning and training.
 
+### Synthetic tracker-filter comparison
+
+`uv run python scripts/sim_benchmark.py --tracker-filters` runs the same 160 synthetic trials through the
+One Euro image and world filters. This models the smoothing stage only. No MediaPipe inference is involved.
+The baseline omits the optional `raw_world` field after filtering, matching the earlier tracker contract.
+Tuning used separate TUNING prompts. The following means include all trials.
+
+| View | Noise | WPM | Baseline corrected CER | Current corrected CER | Current tap precision | Recall | Current corrected WER |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Facing | Low | 20 | 27.7% | 16.6% | 100.0% | 89.0% | 61.9% |
+| Facing | Low | 40 | 43.5% | 25.5% | 99.3% | 83.3% | 72.1% |
+| Egocentric | Low | 20 | 23.9% | 13.9% | 98.0% | 91.0% | 46.9% |
+| Egocentric | Low | 40 | 39.9% | 19.3% | 99.5% | 85.6% | 55.3% |
+| Both | High | 20 and 40 | 95.4–99.3% | 100% | — | 0% | 100% |
+
+`uv run python scripts/sim_benchmark.py --tracker-filters --idle` runs 20 stationary trials per view and noise
+level, each with 20 seconds of rest and the simulator tail. Both versions calibrated in all 40 low-noise trials
+and produced zero taps. With high noise, the baseline produced 23 false taps facing and 43 egocentric.
+Checking pre-filter bone stability prevented calibration in all 40 high-noise idle trials and all 80 high-noise
+typing trials. There were zero false idle taps at the cost of rejecting that input entirely.
+
 ### Personal model checks
 
 `uv run pytest tests/test_training.py` uses temporary synthetic fixtures for timed and weak alignment, extra

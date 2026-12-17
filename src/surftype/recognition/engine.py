@@ -21,7 +21,7 @@ from ..core.types import (
     TapEvent,
 )
 from .calibration import Calibrator, HandCalibration, StillnessTracker
-from .geometry import TIPS, HandGeometry, compute_geometry
+from .geometry import TIPS, HandGeometry, compute_geometry, finger_heights
 from .key_mapper import KeyMapper
 from .personal import PersonalKeyModel
 from .tap_detector import Candidate, HandTapDetector
@@ -122,11 +122,17 @@ class RuleBasedEngine:
                 continue
             if not np.isfinite(obs.image).all() or not np.isfinite(obs.world).all():
                 continue
+            if obs.raw_world is not None and (
+                obs.raw_world.shape != (21, 3) or not np.isfinite(obs.raw_world).all()
+            ):
+                continue
             g = compute_geometry(
                 obs, hf.frame_size, self.hands[h].n_sign, self.rc.desk_pitch_rad, self.hands[h].n_ref
             )
             if g.pw_img >= 5 and g.pw > 0.005 and g.n @ g.n > 0.9 and g.yhat @ g.yhat > 0.9:
-                if self.hands[h].reliable(obs.world, g.pw):
+                # Smoothing can hide impossible bone changes in an otherwise stationary hand.
+                world = obs.raw_world if obs.raw_world is not None else obs.world
+                if self.hands[h].reliable(world, g.pw):
                     geoms[h] = g
         out: list[KeyCandidates | ControlEvent] = []
         out.extend(self.gestures.update(t, {h: (geoms[h].curl if h in geoms else None) for h in HANDS}))
@@ -149,11 +155,11 @@ class RuleBasedEngine:
                 elif self.gestures.fist[h]:
                     self.calibrator.drop(h)
                 continue
-            out.extend(self._process_hand(hs, g, t, suppressed))
+            out.extend(self._process_hand(hs, g, t, suppressed, hf.hands[h].raw_world))
         return sorted(out, key=lambda event: event.tap.t if isinstance(event, KeyCandidates) else event.t)
 
     def _process_hand(
-        self, hs: _HandState, g: HandGeometry, t: float, suppressed: bool
+        self, hs: _HandState, g: HandGeometry, t: float, suppressed: bool, raw_world: np.ndarray | None
     ) -> list[KeyCandidates]:
         cal = hs.calib
         assert cal is not None and hs.B is not None
@@ -181,7 +187,12 @@ class RuleBasedEngine:
         if suppressed or self.gestures.fist[hs.hand]:
             hs.det.interrupt()
             return []
-        cands = hs.det.update(self._idx, t, np.stack([g.h3, g.flex, d2]), speed)
+        # The detector already low-passes press depth. Filtering twice can erase short taps.
+        # Keep the smoothed geometry for orientation, aim, calibration and gestures.
+        depth = g.h3
+        if raw_world is not None:
+            depth = 0.7 * finger_heights(raw_world, hs.n_ref, g.pw) + 0.3 * g.h3
+        cands = hs.det.update(self._idx, t, np.stack([depth, g.flex, d2]), speed)
         # re-anchoring: resting still near the home positions
         still = hs.reanchor.update(t, g.tips_palm, g.pw_img)
         if still >= self.rc.reanchor_still_s and not hs.det.mid_press():

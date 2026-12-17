@@ -68,7 +68,9 @@ All implement `FrameSource`. Each returns unique frames only, and keeps `seq` st
   strictly increasing integer milliseconds derived from `t_capture`. The model `hand_landmarker.task` (Apache-2.0) is
   downloaded on first run to `~/.surftype/models/` and never committed.
 * Output per hand: image landmarks (normalized) and world landmarks (metres, hand-centred), each smoothed with a
-  One Euro filter per coordinate (`tracking.smoothing_*`). Raw image landmarks are kept for training.
+  One Euro filter per coordinate (`tracking.smoothing_*`). Tracked observations also carry `raw_image` and optional
+  `raw_world` (21×3 metres before filtering). Explicit local landmark recordings preserve both. The additive
+  version-1 field is absent on predictions and older recordings, which retain the smoothed-only path.
 * Handedness: the model label, made stable by frame-to-frame continuity (matching hands by nearest wrist), with a
   position fallback by `tracking.view` (`facing`: the user's left hand appears on the image right; `egocentric`: on
   the image left), plus a manual `handedness_swap`. Never two hands with the same label in one frame.
@@ -122,7 +124,8 @@ Per finger (index…pinky, and thumb as `space`), three channels are computed ea
 
 1. `h3` **height**: height along the smoothed desk normal relative to the mean of the four knuckles,
    in palm widths. Blend the tip (75%) with the adjacent joint (25%) to reduce isolated landmark noise. It decreases
-   when the finger presses down. Roughly viewpoint-invariant.
+   when the finger presses down. When available, use 70% raw and 30% filtered height for press timing. This
+   preserves brief peaks through the detector's own low-pass filter. Use filtered landmarks for aim and posture.
 2. `flex` **flexion**: the sum of the angles at MCP, PIP and DIP, from world landmarks (radians). It increases on
    a press.
 3. `d2` **2D dip**: the tip's forward coordinate in the image palm frame minus its rest value, divided by pw_img
@@ -134,7 +137,8 @@ The 2D channel changes sign with camera angle. Quiet-frame absolute deviations s
 prominence and velocity. Defaults are 0.074 palm widths and 0.52 widths/s, scaled by `thumb_threshold_scale`
 for thumbs. The detector measures prominence over a trailing 250 ms window. For each hand, the median
 standard deviation of five distal bone lengths over 10–20 frames must stay below `max_bone_jitter` (0.075
-palm widths). Excessive jitter interrupts presses and calibration. `engine_debug.hands` reports this state.
+palm widths). Measure lengths before smoothing when possible so filtering cannot mask unstable estimates.
+Excessive jitter interrupts presses and calibration. `engine_debug.hands` reports this state.
 
 State machine per finger (adapted from inKey's TapDetector and 0Keys' press state machine, re-implemented):
 

@@ -28,8 +28,9 @@ from surftype.recognition import make_engine
 from surftype.recognition.geometry import compute_geometry
 from surftype.recognition.key_mapper import KeyMapper
 from surftype.recognition.tap_detector import Candidate, HandTapDetector
-from surftype.sim import simulate_gestures, simulate_typing
+from surftype.sim import simulate_gestures, simulate_script, simulate_typing
 from surftype.sim.camera import camera_rotation
+from surftype.tracking import OneEuroFilter
 from surftype.tracking.mediapipe_tracker import MediaPipeTracker
 
 
@@ -219,3 +220,29 @@ def test_real_model_replay_into_default_engine_and_session(
         assert not snap["text"]["raw"] and not snap["history"]
     finally:
         pipe.stop()
+
+
+@pytest.mark.parametrize("noise", ["low", "high"])
+def test_filtered_stationary_hands_do_not_type(cfg, noise):
+    sim = simulate_script([("rest", 20)], noise=noise, seed=0)
+    engine = make_engine(cfg)
+    filters = {h: (OneEuroFilter(scale=1280), OneEuroFilter(scale=1000)) for h in Handedness}
+    for hf in sim.handframes:
+        for h, o in hf.hands.items():
+            if o.tracked:
+                image, world = filters[h]
+                o.raw_world = o.world
+                o.image, o.world = image(o.image, hf.t), world(o.world, hf.t)
+        assert engine.process(hf) == []
+    assert (engine.calibration_state() is CalibrationState.CALIBRATED) == (noise == "low")
+    if noise == "high":
+        assert any(h["unreliable"] for h in engine.debug_state()["hands"].values())
+
+
+def test_invalid_raw_world_cannot_calibrate(cfg):
+    e = make_engine(cfg)
+    for hf in ideal("").handframes:
+        for o in hf.hands.values():
+            o.raw_world = np.full_like(o.world, np.nan)
+        assert e.process(hf) == []
+    assert e.calibration_state() is CalibrationState.COLLECTING

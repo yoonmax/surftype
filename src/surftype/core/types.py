@@ -133,6 +133,7 @@ class HandObservation:
     score: float  # detection/handedness confidence in [0, 1]
     tracked: bool = True  # False if this observation is a short-gap prediction
     raw_image: np.ndarray | None = None  # unsmoothed, for debugging/training
+    raw_world: np.ndarray | None = None  # (21, 3) metres before tracking filters, for tap timing and noise
 
 
 @dataclass(slots=True)

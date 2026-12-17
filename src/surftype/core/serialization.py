@@ -49,6 +49,7 @@ def handframe_to_dict(hf: HandFrame) -> dict[str, Any]:
                 "score": round(float(o.score), 4),
                 "tracked": o.tracked,
                 **({"raw_image": _arr(o.raw_image)} if o.raw_image is not None else {}),
+                **({"raw_world": _arr(o.raw_world)} if o.raw_world is not None else {}),
             }
             for h, o in hf.hands.items()
         },
@@ -66,6 +67,7 @@ def handframe_from_dict(d: dict[str, Any]) -> HandFrame:
             score=float(o.get("score", 1.0)),
             tracked=bool(o.get("tracked", True)),
             raw_image=np.asarray(o["raw_image"], dtype=np.float32) if o.get("raw_image") else None,
+            raw_world=np.asarray(o["raw_world"], dtype=np.float32) if o.get("raw_world") else None,
         )
     return HandFrame(t=float(d["t"]), seq=int(d["seq"]), frame_size=tuple(d["size"]), hands=hands)
 

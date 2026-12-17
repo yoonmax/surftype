@@ -4,6 +4,8 @@ All notable changes. Dates are UTC.
 
 ## [Unreleased]
 ### Added
+- Keep raw world landmarks in local recordings and use them for depth reliability and tap timing.
+  Added synthetic tracker-filter and idle benchmarks. Older landmark recordings still replay.
 - M4 `surftype train` aligns timed keys and weak blank-surface prompts, fits local Gaussian key distributions
   and compares a separate held-out set against the default layout. New model paths are unique and opt-in.
 - Preserve the initial calibration frames when recording fast replay. Report unstable depth in the UI.

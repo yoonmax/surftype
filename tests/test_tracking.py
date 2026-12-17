@@ -7,6 +7,7 @@ import pytest
 
 from conftest import make_frame
 from surftype.core.config import SurfTypeConfig
+from surftype.core.serialization import handframe_from_dict, handframe_to_dict
 from surftype.core.types import Handedness, TrackingState
 from surftype.tracking import OneEuroFilter, model
 from surftype.tracking.mediapipe_tracker import MediaPipeTracker
@@ -162,6 +163,7 @@ def test_gap_fill_marks_untracked_then_expires():
     run(tr, lm, [(0.3, "Left", 0.9), (0.7, "Right", 0.9)], 1.0)
     hf = run(tr, lm, [(0.7, "Right", 0.9)], 1.05, 2)  # left dropped out
     assert hf.hands[Handedness.LEFT].tracked is False
+    assert hf.hands[Handedness.LEFT].raw_world is None
     assert hf.hands[Handedness.RIGHT].tracked is True
     hf = run(tr, lm, [(0.7, "Right", 0.9)], 1.4, 3)
     assert Handedness.LEFT not in hf.hands
@@ -174,6 +176,12 @@ def test_observation_shapes_raw_and_smoothing():
     obs = hf.hands[Handedness.LEFT]
     assert obs.image.shape == (21, 3) and obs.world.shape == (21, 3) and obs.raw_image.shape == (21, 3)
     assert obs.image.dtype == np.float32
+    assert obs.raw_world.shape == (21, 3) and not np.shares_memory(obs.raw_world, obs.world)
+    payload = handframe_to_dict(hf)
+    replay = handframe_from_dict(payload).hands[Handedness.LEFT]
+    assert np.allclose(replay.raw_world, obs.raw_world, atol=1e-5)
+    del payload["hands"]["left"]["raw_world"]
+    assert handframe_from_dict(payload).hands[Handedness.LEFT].raw_world is None
     assert hf.frame_size == (160, 120) and hf.t_processed > 0
     assert abs(obs.image[0, 0] - 0.5) < abs(obs.raw_image[0, 0] - 0.5) + 1e-4  # jitter is damped
 
